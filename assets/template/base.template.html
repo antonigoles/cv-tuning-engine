@@ -1,13 +1,17 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Document</title>
     <style>
     body {
         width: 100%;
-        font-family: 'Times New Roman', Times, serif;
+        font-family: "Arial", sans-serif;
+        font-optical-sizing: auto;
         color: rgb(37, 37, 37);
         display: flex;
         justify-content: center;
@@ -60,8 +64,32 @@
         flex-direction: row;
         justify-content: space-between;
     }
-    .list-section>.section-content>.list-section-element>.header>.left-block>.top {
+    .list-section>.section-content>.list-section-element>.header>.left-block {
+        display: flex;
+        justify-content: flex-start;
+        flex-direction: row;
+        gap: 8px;
+        padding-bottom: 6px;
+    }
+    .list-section>.section-content>.list-section-element>.header>.left-block>.text-two-line {
+        display: flex;
+        flex-direction: column;
+        width: 75vw;
+        height: 100%;
+    }
+    .list-section>.section-content>.list-section-element>.header>.left-block>.text-two-line>.top {
         font-weight: bold;
+    }
+    .list-section>.section-content>.list-section-element>.header>.left-block>.job-icon {
+        height: 100%;
+        aspect-ratio: 1;
+        background-image: url("https://media.licdn.com/dms/image/v2/C4D0BAQHiNSL4Or29cg/company-logo_100_100/company-logo_100_100/0/1631311446380?e=1759363200&v=beta&t=kNH4pfEB_eDxB3hYl8SPuSaNx_vRacYgYXL3cS3M4PU");
+        background-position: center;
+        background-size: contain;
+        border-radius: 25%;
+    }
+    .list-section>.section-content>.list-section-element>.header>.right-block {
+        text-align: right;
     }
 
     .description {

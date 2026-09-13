@@ -7,6 +7,7 @@ import Renderable from './Renderable.ts';
 import { TemplatePaths, TemplateService } from './TemplateService.ts';
 import CVEducationSection from './CVEducationSection.ts';
 import CVRodoClause from './CVRodoClause.ts';
+import CVCustomHTML from './CVCustomHTML.ts';
 
 class CV implements Renderable, Serializable {
     private sections: CVSection[] = [];
@@ -66,6 +67,7 @@ class CV implements Renderable, Serializable {
             if (section instanceof CVActivitiesSection) type = 'activities';
             if (section instanceof CVAdditionalSection) type = 'additional';
             if (section instanceof CVRodoClause) type = 'RODOClause';
+            if (section instanceof CVCustomHTML) type = 'customHTML';
             if (type == '') {
                 console.log(`Error while serializing to JSON: unexpected section type`, section)
             }

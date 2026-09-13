@@ -1,0 +1,1 @@
+deno --allow-all main.ts --tune-json=$1 --with-advert=assets/advert.txt --out=temp/cv-tuned

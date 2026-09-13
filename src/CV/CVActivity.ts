@@ -5,7 +5,8 @@ type CVActivitiesData = {
     subtitle: string,
     location: string,
     date: string,
-    description: string
+    description: string,
+    iconUrl?: string
 }
 
 class CVActivity extends CVListSectionElements {
@@ -32,7 +33,8 @@ class CVActivity extends CVListSectionElements {
             "SECTION_HEADER_RIGHT_TOP": data.location,
             "SECTION_HEADER_RIGHT_BOTTOM": data.date,
 
-            "SECTION_DESCRIPTION": data.description
+            "SECTION_DESCRIPTION": data.description,
+            "SECTION_HEADER_LEFT_ICON_URL": data.iconUrl
         });
         this.activityData = data;
     }

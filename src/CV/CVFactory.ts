@@ -4,9 +4,11 @@ import CVActivitiesSection from "./CVActivitiesSection.ts";
 import CVActivity from "./CVActivity.ts";
 import CVAdditionalEntry from "./CVAdditionalEntry.ts";
 import CVAdditionalSection from "./CVAdditionalSection.ts";
+import CVCustomHTML from "./CVCustomHTML.ts";
 import CVEducation from "./CVEducation.ts";
 import CVEducationSection from "./CVEducationSection.ts";
 import CVRodoClause from "./CVRodoClause.ts";
+import CVSection from "./CVSection.ts";
 import CVWorkExperience from "./CVWorkExperience.ts";
 import CVWorkSection from "./CVWorkSection.ts";
 
@@ -22,6 +24,9 @@ class CVFactory  {
             data.email ?? "example@email.com",
             data.summary ?? ""
         );
+
+        const section_order = data.order ?? [];
+        const sections:  {[key: string]: CVSection} = {};
         
         if (data.workExperience && Array.isArray(data.workExperience)) {
             const workSection = new CVWorkSection();
@@ -31,10 +36,11 @@ class CVFactory  {
                     jobTitle: workExpJSON.jobTitle,
                     location: workExpJSON.location,
                     date: workExpJSON.date,
-                    bulletPoints: workExpJSON.bulletPoints
+                    bulletPoints: workExpJSON.bulletPoints,
+                    iconUrl: workExpJSON['iconUrl'],
                 }));
             }
-            cv.addSection(workSection);
+            sections['workExperience'] = workSection;
         }
 
         if (data.education && Array.isArray(data.education)) {
@@ -46,9 +52,10 @@ class CVFactory  {
                     location: education.location,
                     date: education.date,
                     description: education.description,
+                    iconUrl: education['iconUrl'],
                 }));
             }
-            cv.addSection(educationSection);
+            sections['education'] = educationSection;
         }
 
         if (data.activities && Array.isArray(data.activities)) {
@@ -60,9 +67,10 @@ class CVFactory  {
                     location: activity.location,
                     date: activity.date,
                     description: activity.description,
+                    iconUrl: activity['iconUrl'],
                 }));
             }
-            cv.addSection(activitiesSection);
+            sections['activities'] = activitiesSection;
         }
 
         if (data.additional && Array.isArray(data.additional)) {
@@ -73,7 +81,7 @@ class CVFactory  {
                     content: additional.content,
                 }));
             }
-            cv.addSection(additionalSection);
+            sections['additional'] = additionalSection;
         }
 
         if (data.RODOClause) {
@@ -81,9 +89,28 @@ class CVFactory  {
                 "COMPANY_NAME": data.RODOClause.companyName,
                 "PATTERN": data.RODOClause.pattern,
             })
-            cv.addSection(rodo);
+            sections['RODOClause'] = rodo;
         }
 
+        if (data.customHTML) {
+            const customHTML = new CVCustomHTML({
+                "TITLE": data.customHTML.title,
+                "HTML": data.customHTML.html,
+            })
+            sections['customHTML'] = customHTML;
+        }
+
+        for (const section of section_order) {
+            if (!sections[section]) {
+                continue;
+            }
+            cv.addSection(sections[section]);
+            delete sections[section];
+        }
+
+        for (const sectionName in sections) {
+            cv.addSection(sections[sectionName]);
+        }
 
         return cv;
     }

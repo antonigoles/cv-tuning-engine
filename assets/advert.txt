@@ -1,38 +1,51 @@
-Job description
+About Starburst
 
-We seek a highly motivated Junior Backend Engineer to join our innovative and dynamic engineering team. In this role, you will participate in the entire product lifecycle—from initial idea discussions through architecture design, implementation, delivery, and ongoing monitoring. You’ll also have the opportunity to refine our solution based on feedback and work on heavy data processing optimizations.
+Starburst is the data platform for analytics, applications, and AI, unifying data across clouds and on-premises to accelerate AI innovation. Organizations—from startups to Fortune 500 enterprises in 60+ countries—rely on Starburst for fast data access, seamless collaboration, and enterprise-grade governance on an open hybrid data lakehouse. Wherever data lives, Starburst unlocks its full potential, powering data and AI from development to deployment. By future-proofing data architecture, Starburst helps businesses fuel innovation with AI.
 
+About The Role
 
-Our commitment to clean code and test automation reflects our dedication to consistently delivering high-quality solutions to our clients. By joining our Product Engineering division, you will work with industry-leading agile methodologies in software development and implementation. Our unwavering commitment to excellence and innovation will continually challenge you to grow and reach your full potential.
+Starburst is looking for strong Java engineers to work with our globally distributed engineering team on the core of Starburst’s software. This is a great opportunity to deepen your expertise in a rapidly evolving technology and make a significant impact on leading data analytics products. This role will allow you to directly contribute to the advancement of Trino and Starburst. Our managed SaaS and on-premise Data Platform Product offerings provide unique and interesting problems to be solved, and incredible learning opportunities for any engineer. Starburst offers the opportunity to compete at global scale with other elite vendors in the Data Analytics space.
 
+Responsibilities
 
-Job responsibilities
+    Design, develop and maintain core components in Open Source Trino, the Starburst Enterprise Platform, or the Starburst Galaxy
+    Research and Improve performance of Trino query engine on complex queries without sacrificing correctness of the results
+    Collaborate with your team members and other teams globally and operate in a fast paced environment
+        We prioritize focused work, ensuring minimal time is spent in formal meetings, allowing you to concentrate on coding and PR reviews
+        Being able to clearly articulate your ideas in writing across various communication channels like Slack, GitHub PRs, and Design Documents is essential in our globally distributed team
+    Provide exceptional customer support for both internal and external customers
+        We’re pretty humbled by the trust that our customers give our Query Engine to crunch their data and handle with utmost seriousness the problems they report to us
 
-Develop innovative concepts and applications for our cloud-based cash flow forecasting platform;
-Play a key role in shaping our overall solutions architecture;
-Design and develop solutions within a cloud environment;
-Design and implement secure, efficient CI/CD pipelines;
-Evaluate security risks and implement effective countermeasures;
-Ensure a high-quality codebase by writing and executing automation tests and monitoring services;
-Collaborate with QA Engineers and Product Managers in cross-functional squads;
-Stay up-to-date with industry trends and technology advancements;
-Address and resolve customer feedback, support requests, and performance issues.
+Some Of The Things We Look For
 
+    At least 2 years of experience developing distributed systems 
+    Software development experience with Java 
+    Demonstrated experience with software engineering and design best practices.
+    Appreciation for creating maintainable, performant, and high quality software as part of a fun, high-performing global team
+    Interest in distributed systems or database internals such as query optimization
+    Intrinsic motivation for improving your software engineering craftsmanship
+    Demonstration of ownership, grit, and bias for action - core values at Starburst. 
 
-Job requirements
+Bonus Points
 
-Relevant educational background in a technical field (e.g., Engineering, Information Technology, or Computer Science);
-Expertise in Java, Spring Boot, microservices, and databases;
-Nice to have: experience with cloud environments (AWS) and Kubernetes;
-Familiarity with CI/CD processes;
-Knowledge of best software development practices (e.g., TDD, Clean Code, refactoring);
-Self-motivated, with a results-oriented approach to solving complex tasks;
-Strong collaboration and communication skills in a dynamic environment;
-Analytical mindset with the ability to quickly grasp new topics;
-Ideally, project experience in finance and/or banking;
-Business-fluent in English.
+    Prior experience with database internals such as query optimization
+    Familiarity with Trino
+    Experience in contributing to larger scale Open-Source Software
 
+Where could this role be based?
 
-Job benefits
+    Poland
 
-At TIS, we prioritize the well-being and professional growth of our employees. We foster a supportive and dynamic work environment with team events and flexible work options, including fully remote and hybrid office-based setups.
+Build your career at Starburst
+
+All-Stars have the opportunity and freedom to realize their true potential. By building alongside top talent, we’re empowered to take ownership of our careers and drive meaningful change. Anchored in industry-proven technology and unprecedented success, All-Stars are taking on the challenge everyday to disrupt our industry – and the future.
+
+Our global workforce is supported by a competitive Total Rewards program that reflects our commitment to a rewarding and supportive work environment. This includes a variety of benefits like competitive pay, attractive stock grants, flexible paid time off, and more.
+
+We are committed to fostering an intentional, inclusive, and diverse culture that drives deep engagement, authentic belonging, and an exceptional All-Star experience. We believe that diversity of thought, perspective, background and experience will enable us to own what we do, drive our success and empower our All-Stars to show up authentically.
+
+Starburst provides equal employment opportunities to all employees and applicants for employment and prohibits discrimination and harassment of any type without regard to race, color, religion, age, sex, national origin, disability status, genetics, protected veteran status, sexual orientation, gender identity or expression, or any other characteristic protected by federal, state
+
+or local laws.
+
+#BI-Remote

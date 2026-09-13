@@ -7,7 +7,9 @@ type CVListSectionElementData = {
     "SECTION_HEADER_LEFT_BOTTOM": string,
     "SECTION_HEADER_RIGHT_TOP": string,
     "SECTION_HEADER_RIGHT_BOTTOM": string,
-    "SECTION_DESCRIPTION": string
+    "SECTION_DESCRIPTION": string,
+    "SECTION_HEADER_LEFT_ICON_URL"?: string,
+    "SECTION_HEADER_LEFT_ICON_DISPLAY"?: string,
 }
 
 abstract class CVListSectionElements implements Renderable, Serializable {    
@@ -15,6 +17,11 @@ abstract class CVListSectionElements implements Renderable, Serializable {
     
     constructor(data: CVListSectionElementData) {
         this.data = data;
+        if (!this.data["SECTION_HEADER_LEFT_ICON_URL"]) {
+            this.data["SECTION_HEADER_LEFT_ICON_DISPLAY"] = "none";
+        } else {
+            this.data["SECTION_HEADER_LEFT_ICON_DISPLAY"] = "inherit";
+        }
     }
 
     abstract toJSON(): any;

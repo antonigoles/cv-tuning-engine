@@ -5,12 +5,15 @@ class OllamaStreamer {
         const response = await fetch(`${Env.getOllamaURL()}/api/generate`, {
             method: "POST",
             headers: {
-            "Content-Type": "application/json"
+                "Content-Type": "application/json"
             },
             body: JSON.stringify({
-            model,
-            prompt,
-            stream: true
+                model,
+                prompt,
+                stream: true,
+                options: {
+                    "temperature": 0.1
+                }
             })
         });
 
@@ -21,6 +24,7 @@ class OllamaStreamer {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let fullOutput = "";
+        let buff = "";
 
         while (true) {
             const { value, done } = await reader.read();
@@ -29,15 +33,30 @@ class OllamaStreamer {
             const chunk = decoder.decode(value, { stream: true });
             const lines = chunk.split("\n").filter(Boolean);
 
-            for (const line of lines) {
+            for (let i = 0; i<lines.length; i++) {
+                const line = lines[i];
                 try {
-                    const json = JSON.parse(line);
+                    buff += line;
+                    const json = JSON.parse(buff);
                     const content = json.response ?? ""; // or json.message?.content
                     await Deno.stdout.write(new TextEncoder().encode(content)); // live output
                     fullOutput += content;
+                    buff = "";
                 } catch {
-                    console.error("Error parsing line:", line);
+                   // Error parsing line, passing it into the buffer
+                    continue;
                 }
+            }
+        }
+
+        if (buff) {
+            try {
+               const json = JSON.parse(buff);
+                const content = json.response ?? ""; // or json.message?.content
+                await Deno.stdout.write(new TextEncoder().encode(content)); // live output
+                fullOutput += content;
+            } catch (error) {
+                console.log("Major parsing error: ", error)
             }
         }
 

@@ -1,0 +1,1 @@
+deno --allow-all main.ts --html-from-json=$1 --out=temp/$2.html

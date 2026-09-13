@@ -3,6 +3,7 @@ import ImportService from "./src/CV/ImportService.ts";
 import ExportService from "./src/CV/ExportService.ts";
 import Advert from "./src/Tuning/Advert.ts";
 import TuningService from "./src/Tuning/TuningService.ts";
+import Server from "./src/Api/server.ts";
 
 function IncorrectUsage(message: string) {
     console.error(`Incorrect usage: ${message}`);
@@ -14,9 +15,15 @@ const flags = parseArgs(Deno.args, {
         "html-from-json",
         "tune-json",
         "with-advert",
-        "out"
+        "out",
+        "server"
     ],
 });
+
+if (flags["server"]) {
+    const server = Server.create();
+    await server.listen();
+}
 
 if (flags["html-from-json"]) {
     if (!flags["out"]) {

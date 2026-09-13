@@ -1,0 +1,121 @@
+{
+    "name": "Antoni",
+    "lastName": "Goles",
+    "location": "Wrocław, Poland",
+    "phone": "+48 887 075 693",
+    "email": "antonigoles@gmail.com",
+    "summary": "3rd year CS Student & Software Engineer with 4+ years of Backend Engineering development experience looking to accelerate your team.",
+    "workExperience": [
+        {
+            "company": "COMMERCE",
+            "jobTitle": "Software Engineer II (Mid)",
+            "location": "Wrocław, Poland",
+            "date": "Nov 2025 - Now",
+            "bulletPoints": [
+                "<b>Worked</b> with other engineers on the Feedonomics Syndications service that handles crtitical cross-channel synchronization of gigabytes of CSV data everyday for major e-Commerce brands.",
+                "<b>On a daily basis</b> I worked with technologies such as: PHP8, Git, Symfony, Docker, RabbitMQ, certain AWS services, Claude Code"
+            ],
+            "iconUrl": "https://media.licdn.com/dms/image/v2/D560BAQEpUzo0f8xrtA/company-logo_100_100/B56Zhe3GKRH0AQ-/0/1753938158524/poweredbycommerce_logo?e=1789603200&v=beta&t=9eQiVMoAYSUtF5dTWjEct5FHw-H1nhBMANDl0SFLCU8"
+        },
+        {
+            "company": "GOOGLE",
+            "jobTitle": "Intern Software Engineer",
+            "location": "Warsaw, Poland",
+            "date": "July 2025 - Nov 2025",
+            "bulletPoints": [
+                "<b>Developed</b> scalable, client-facing full-stack features for a large-scale production environment while collaborating cross-functionally and maintaining rigorous engineering standards.",
+                "<b>On a daily basis</b> I worked with technologies such as: Angular, Mercurial (internal fork), TypeScript, RxJS, Java."
+            ],
+            "iconUrl": "https://media.licdn.com/dms/image/v2/D4E0BAQGv3cqOuUMY7g/company-logo_100_100/B4EZmhegXHGcAU-/0/1759350753990/google_logo?e=1789603200&v=beta&t=jpsYAIAqKU5rz546slwVgPFZugtjPXhXJhxD86SZWJ8"
+        },
+        {
+            "company": "CENTRA",
+            "jobTitle": "Junior Backend Engineer",
+            "location": "Wrocław, Poland",
+            "date": "Mar 2024 - July 2025",
+            "bulletPoints": [
+                "<b>Developed</b> and modernized core B2B e-commerce features, including tax/discount modules and third-party accounting integrations, while migrating legacy systems and acting as a technical specialist.",
+                "<b>On a daily basis</b> I worked with technologies such as: PHP, Symfony, GraphQL"
+            ],
+            "iconUrl": "https://media.licdn.com/dms/image/v2/C4E0BAQET4Cke1XUXjg/company-logo_100_100/company-logo_100_100/0/1630593145251/centra_commerce_logo?e=1789603200&v=beta&t=Q_j8k8bZwHmzVL7Ut_yunF8y7S8p-4OmteNHFE0Nbo4"
+        },
+        {
+            "company": "NOKIA",
+            "jobTitle": "Intern Software Engineer",
+            "location": "Wrocław, Poland",
+            "date": "Nov 2023 – Mar 2024",
+            "bulletPoints": [
+                "<b>Implemented</b> and optimized embedded software for Nokia's 4G/5G BTS hardware, strictly adhering to 3GPP and IEEE industry standards for real-time systems.",
+                "<b>On a daily basis</b> I worked with technologies such as: C/C++, Git, Matlab"
+            ],
+            "iconUrl": "https://media.licdn.com/dms/image/v2/D4E0BAQE_ff-lEcAC5w/company-logo_100_100/B4EZqby_U_HgAQ-/0/1763550426950/nokia_logo?e=1789603200&v=beta&t=QWRgayARO52drrXmwmtcbEyVvpAQRpo0CFpfy1uRz7Q"
+        },
+        {
+            "company": "THE LEAGUE OF EXTRAORDINARY MINDS",
+            "jobTitle": "Backend Engineer",
+            "location": "Wrocław, Poland",
+            "date": "Jun 2022 – Nov 2023",
+            "bulletPoints": [
+                "<b>Spearheaded</b> the development and optimization of highly scalable backend systems - including a code validation service, a Kubernetes migration, and an upgraded translation system-enabling global expansion and supporting 70,000+ new users.",
+                "<b>On a daily basis</b> I worked with technologies such as: PHP7, HTML, CSS, Node.js, Kubernetes"
+            ],
+            "iconUrl": "https://media.licdn.com/dms/image/v2/C4D0BAQFN1hHCoq9zYQ/company-logo_100_100/company-logo_100_100/0/1652391466256/platformalnu_logo?e=1789603200&v=beta&t=KxIC3g0zTlwbDItVIPbmmJCYehcajVulvfLm_IK7KzM"
+        }
+    ],
+    "education": [
+        {
+            "schoolName": "UNIVERSITY OF WROCŁAW, FACULTY OF MATHEMATICS AND COMPUTER SCIENCE",
+            "degree": "Bachelor of Engineering",
+            "location": "Wrocław, Poland",
+            "date": "Sep 2023 - June 2027",
+            "description": "Computer Science",
+            "iconUrl": "https://media.licdn.com/dms/image/v2/D4D0BAQGO1i4WbFnfig/company-logo_100_100/B4DZVCf58AHwAQ-/0/1740577415740/uniwroc_logo?e=1789603200&v=beta&t=qa4gCpkPxh-Yd1QCfmLgYCc7Bo7U9u4I-VZIRRHMYuE"
+        }
+    ],
+    "activities": [
+        {
+            "title": "STUDENT COUNCIL OF THE FACULTY OF MATHEMATICS AND COMPUTER SCIENCE",
+            "subtitle": "Member",
+            "location": "Wrocław, Poland",
+            "date": "Sep 2023 – Now",
+            "description": "Planning and Helping with student activities organization, representing student needs in dean's office, helping freshman student acclimate",
+            "iconUrl": "https://scontent-waw2-2.xx.fbcdn.net/v/t39.30808-6/275662201_507596277728648_3114437432197871631_n.png?stp=dst-png&cstp=mx640x640&ctp=s640x640&_nc_cat=106&ccb=1-7&_nc_sid=6ee11a&_nc_ohc=qe2yj3qeAkwQ7kNvwHcE4ms&_nc_oc=Ado6HLjqukj7u4oE8hFoyYRbw0Ryvgt17P_uYA82n9U37kiQgQo5Vr2ZOFr-BHfCHVY&_nc_zt=23&_nc_ht=scontent-waw2-2.xx&_nc_gid=lXOaGcfQZvFHeV-AOAEECQ&_nc_ss=7b2a8&oh=00_AQIIbVdDopeVGJ7FyPXmpQFN92-Q-Ok9xWADR-3XkirYFA&oe=6A9D09D0"
+        }
+    ],
+    "additional": [
+        {
+            "title": "Programming Languages I can work with",
+            "content": "PHP, Java, C, C++, Go, TypeScript, JavaScript, Python"
+        },
+        {
+            "title": "Backend technologies I have experience in",
+            "content": "Symfony, Node.js, Deno, PostgreSQL, MongoDB, Redis, RabbitMQ, Docker, Kubernetes, GCP"
+        },
+        {
+            "title": "Architecture & Concepts I'm familiar with",
+            "content": "REST API, GraphQL, gRPC, OAuth, TDD, System Design Patterns, Algorithms & Data Structures, Networking"
+        },
+        {
+            "title": "Tools & Monitoring I've used",
+            "content": "Git, JIRA, Sentry, Grafana"
+        },
+        {
+            "title": "Low-Level & CGI concepts I'm familiar in",
+            "content": "x86 Assembly, CUDA, GPU Programming, Advanced OpenGL, GLSL Shaders, System V ABI, Multi-Threaded Algorithms"
+        },
+        {
+            "title": "Languages I know",
+            "content": "Fluent in English, Native in Polish"
+        },
+        {
+            "title": "My Interests outside of work",
+            "content": "Cooking, Computer Graphics, Retro Hardware Emulation, History of Computer Science, Low Level Engineering"
+        }
+    ],
+    "customHTML": {
+        "title": "22 ORANGE CATS PROTECTING THIS DOCUMENT",
+        "html": "<img src=\"/home/antoni/Pulpit/cv-tuning-engine/assets/cats.png\" style=\" width: 50%; filter: grayscale(100%); text-align: center; \"/><img src=\"/home/antoni/Pulpit/cv-tuning-engine/assets/cats.png\" style=\" filter: grayscale(100%); width: 50%; text-align: center; \"/>"
+    },
+    "order": [
+    ]
+}

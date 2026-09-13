@@ -1,0 +1,153 @@
+{
+    "name": "Antoni",
+    "lastName": "Goles",
+    "location": "Wrocław, Poland",
+    "phone": "+48 887 075 693",
+    "email": "antonigoles@gmail.com",
+    "summary": "Highly motivated Computer Science student and Full Time Software Engineer, passionate about low level GPU computing, Computer Graphics, Networking and OS Programming. Not afraid of any level of abstraction",
+    "workExperience": [
+        {
+            "company": "COMMERCE",
+            "jobTitle": "Software Engineer II (Mid)",
+            "location": "Wrocław, Poland",
+            "date": "Nov 2025 - Now",
+            "bulletPoints": [
+                "Maintained and optimized a high-volume product data syndication platform using PHP 8, ensuring high availability for client data streams.",
+                "Enabled seamless synchronization of product data to major external marketplaces, such as Amazon, Walmart, eBay, and TikTok.",
+                "Refactored legacy codebases to comply with modern PHP 8 standards, significantly improving system maintainability and performance.",
+                "Orchestrated the data flow from client inputs to external channels, ensuring data integrity and reducing synchronization errors.",
+                "Resolved critical production issues related to API integrations and data ingestion, minimizing impact on client sales operations."
+            ],
+            "iconUrl": "https://media.licdn.com/dms/image/v2/D560BAQEpUzo0f8xrtA/company-logo_100_100/B56Zhe3GKRH0AQ-/0/1753938158524/poweredbycommerce_logo?e=1785974400&v=beta&t=Ugbh8zFdtGP_Ve0n9WgNCtrjCSN9Xn4IzIPdtiYULhw"
+        },
+        {
+            "company": "GOOGLE",
+            "jobTitle": "Intern Software Engineer",
+            "location": "Warsaw, Poland",
+            "date": "July 2025 - Nov 2025",
+            "bulletPoints": [
+                "Developed complex, reactive UI features using Angular, TypeScript, and RxJS, prioritizing performance and maintainability in a large-scale production environment.",
+                "Contributed to core backend services written in Java, implementing scalable solutions compliant with strict internal engineering best practices.",
+                "Collaborated cross-functionally with UX teams to deliver client-facing features while actively participating in rigorous code reviews and engineering workflows."
+            ],
+            "iconUrl": "https://media.licdn.com/dms/image/v2/D4E0BAQGv3cqOuUMY7g/company-logo_100_100/B4EZmhegXHGcAU-/0/1759350753990/google_logo?e=1785974400&v=beta&t=P2GmZXnLiMluGL6nr7eIvTmq94cmoR4aPPhlr5CQhPg"
+        },
+        {
+            "company": "NOKIA",
+            "jobTitle": "Intern Software Engineer",
+            "location": "Wrocław, Poland",
+            "date": "Nov 2023 – Mar 2024",
+            "bulletPoints": [
+                "Worked with 3GPP and IEEE documentations",
+                "Implemented 5G Technology, acquiring practical insights and expertise.",
+                "Worked directly with low-level C++ code for Nokia's 4G/5G BTS hardware, ensuring optimal performance.",
+                "Learned industry standards for designing RT and NRT Embedded software systems through hands-on experience."
+            ],
+            "iconUrl": "https://media.licdn.com/dms/image/v2/D4E0BAQE_ff-lEcAC5w/company-logo_100_100/B4EZqby_U_HgAQ-/0/1763550426950/nokia_logo?e=1785974400&v=beta&t=A_dT_YLz_CiXdSipEZoKm3zvbz-8CuLHiBoZErW7_Zs"
+        },
+        {
+            "company": "THE LEAGUE OF EXTRAORDINARY MINDS",
+            "jobTitle": "Backend Engineer",
+            "location": "Wrocław, Poland",
+            "date": "Jun 2022 – Nov 2023",
+            "bulletPoints": [
+                "Designed and implemented a service for code validation, using PHP and Node.JS, allowing the company to add web development courses to their offer making it more appealing to thousands of schools all around the world.",
+                "Adapted PHP backend for migration to a Kubernetes cluster allowing the company to handle additional 70.000 users.",
+                "Optimized resource loading, shortening website render time by 90%.",
+                "Upgraded translations system for the website allowing the company to expand to 8 new countries without unnecessary strain on the servers",
+                "Developed several major features using PHP7"
+            ],
+            "iconUrl": "https://media.licdn.com/dms/image/v2/C4D0BAQFN1hHCoq9zYQ/company-logo_100_100/company-logo_100_100/0/1652391466256/platformalnu_logo?e=1785974400&v=beta&t=9_jMqwctBRRNwe45Auy9UHzbWG2_K984iZ425GfjLD8"
+        },
+        {
+            "company": "WOLONTARIO",
+            "jobTitle": "Co-Founder & Lead Engineer",
+            "location": "Wrocław, Poland",
+            "date": "Apr 2022 – June 2023",
+            "bulletPoints": [
+                "Architected and developed a mobile platform, using technologies like React Native and Sails.js, designed to streamline volunteer management for non-profit organizations.",
+                "Secured the 'Best Project in Local Community' award at the IX National 'Zwolnieni z Teorii' Olympiad, distinguishing the project among nationwide entries.",
+                "Directed the full product lifecycle, from UI/UX design to technical implementation, leading a team of peers to successful delivery."
+            ],
+            "iconUrl": "data:image/jpeg;base64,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"
+        }
+    ],
+    "education": [
+        {
+            "schoolName": "UNIVERSITY OF WROCŁAW, FACULTY OF MATHEMATICS AND COMPUTER SCIENCE",
+            "degree": "Bachelor of Engineering in Computer Science",
+            "location": "Wrocław, Poland",
+            "date": "Sep 2023 - Feb 2027",
+            "description": "Relevant courses: Algorithms & Data Structures, Advanced Calculus I/II, Introduction to Abstract Mathematics, Discrete Mathematics, Numerical Analysis, Algebra, Computer Architecture for Programmers, Programming methodology, Introduction to Computer Graphics, Practical Aspects of Computer Networks, Operating Systems, Concurrent Programming",
+            "iconUrl": "https://media.licdn.com/dms/image/v2/D4D0BAQGO1i4WbFnfig/company-logo_100_100/B4DZVCf58AHwAQ-/0/1740577415740/uniwroc_logo?e=1785974400&v=beta&t=EC3ODpnAODEXmAZEXqiZmBW_WrwtZIRj7gsh-lXFuUM"
+        }
+    ],
+    "activities": [
+        {
+            "title": "STUDENT COUNCIL OF THE FACULTY OF MATHEMATICS AND COMPUTER SCIENCE",
+            "subtitle": "Member",
+            "location": "Wrocław, Poland",
+            "date": "Sep 2023 – Now",
+            "description": "Planning and Helping with student activities organization, representing student needs in dean's office, helping freshman student acclimate",
+            "iconUrl": "https://cdn-icons-png.flaticon.com/512/2111/2111432.png"
+        },
+        {
+            "title": "Chess Engine",
+            "subtitle": "<a href=\"https://github.com/antonigoles/ChessEngine\"> Github Link </a>",
+            "location": "Wrocław, Poland",
+            "date": "Jan 2026 – June 2026",
+            "description": "An alpha-beta search chess engine I've developed to train my abilites of high performance programming in C++. Its overall strength is estimated (by comparision to weakend StockFish) to be around 2200-2500 ELO",
+            "iconUrl": "https://cdn-icons-png.flaticon.com/512/2111/2111432.png"
+        },
+        {
+            "title": "SPPM Paper Implementation",
+            "subtitle": "<a href=\"https://github.com/antonigoles/SPPM-paper-implementation\"> Github Link </a>",
+            "location": "Wrocław, Poland",
+            "date": "Jan 2026 – June 2026",
+            "description": "My own multithreaded implementation of the 2009 T. Hachisuka's Stochastic Progressive Photon Mapping paper with the Torrance-Sparrow BRDF",
+            "iconUrl": "https://cdn-icons-png.flaticon.com/512/2111/2111432.png"
+        },
+        {
+            "title": "Original Game Boy Emulator",
+            "subtitle": "<a href=\"https://github.com/antonigoles/GB-Emulator\"> Github Link </a>",
+            "location": "Wrocław, Poland",
+            "date": "Summer 2025",
+            "description": "Original Nintendo Game Boy emulator, partially unifinished altough it does correctly simulate the modified Z80 CPU.",
+            "iconUrl": "https://cdn-icons-png.flaticon.com/512/2111/2111432.png"
+        }
+    ],
+    "additional": [
+        {
+            "title": "Programming Languages",
+            "content": "PHP (8/7), TypeScript, JavaScript, Python, SQL"
+        },
+        {
+            "title": "Backend, Data & Cloud",
+            "content": "Symfony, Node.js, Deno, PostgreSQL, MongoDB, Redis, RabbitMQ, Docker, Kubernetes, GCP"
+        },
+        {
+            "title": "Architecture & Concepts",
+            "content": "REST API, GraphQL, gRPC, OAuth, TDD, System Design Patterns, Algorithms & Data Structures, Networking"
+        },
+        {
+            "title": "Tools & Monitoring",
+            "content": "Git, JIRA, Sentry, Grafana, React"
+        },
+        {
+            "title": "Low-Level & Graphics",
+            "content": "TCP, UDP, Linux Networking, C++, C, x86 Assembly, CUDA, GPU Programming, Advanced OpenGL, GLSL Shaders, System V ABI, Multi-Threaded Algorithms"
+        },
+        {
+            "title": "Languages",
+            "content": "Fluent in English, Native in Polish"
+        },
+        {
+            "title": "Awards",
+            "content": "Golden Wolf Laureate - Zwolnieni z Teorii 2023"
+        },
+        {
+            "title": "Interests",
+            "content": "Cooking, Computer Graphics, Retro Hardware Emulation, History of Computer Science, Low Level Network Engineering, Large Scale Architecture"
+        }
+    ]
+}

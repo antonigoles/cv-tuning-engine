@@ -10,9 +10,15 @@ class TuningService {
         this.llmService = new LLMService();
     }
 
-    private getCVStructureAsString(): string {
+    public static getCVStructureAsString(): string {
         return `
         {
+            "name": string,
+            "lastName": string,
+            "location": string,
+            "phone": string,
+            "email": string,
+            "summary": string,
             "workExperience": [
                 {
                     "company": string,
@@ -51,8 +57,12 @@ class TuningService {
     }
 
     public async tuneCV(cv: CV, advert: Advert|null): Promise<CV> {
+        const rodoClause = cv.toJSON()["RODOClause"];
         const result = await this.llmService.sendToLLM(cv, advert);
         const resultAsJSON = JSON.parse(result);
+        if (rodoClause) {
+            resultAsJSON["RODOClause"] = rodoClause;
+        }
         const newCV = CVFactory.fromJSON(resultAsJSON);
         return newCV;
     }

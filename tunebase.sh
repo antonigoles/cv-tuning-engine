@@ -1,0 +1,1 @@
+deno --allow-all main.ts --tune-json=$1 --out=temp/cv-tuned.html

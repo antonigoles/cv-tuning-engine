@@ -63,43 +63,43 @@ class OllamaByPartsPreciseContextDriver implements LLMDriver {
             }
         }
 
-        if (cvAsJSON['education']) {
-            for (let i = 0; i<cvAsJSON['education'].length; i++ ) {
-                const educationContext = new ContextBlock();
-                educationContext.addContextLine(`School name: ${cvAsJSON['education'][i]['schoolName']}`)
-                educationContext.addContextLine(`Degree name: ${cvAsJSON['education'][i]['degree']}`)
-                educationContext.addField(
-                    `education.${i}.description`,
-                    cvAsJSON['education'][i]['description']
-                )
-                blocks.push(educationContext);
-            }
-        }
+        // if (cvAsJSON['education']) {
+        //     for (let i = 0; i<cvAsJSON['education'].length; i++ ) {
+        //         const educationContext = new ContextBlock();
+        //         educationContext.addContextLine(`School name: ${cvAsJSON['education'][i]['schoolName']}`)
+        //         educationContext.addContextLine(`Degree name: ${cvAsJSON['education'][i]['degree']}`)
+        //         educationContext.addField(
+        //             `education.${i}.description`,
+        //             cvAsJSON['education'][i]['description']
+        //         )
+        //         blocks.push(educationContext);
+        //     }
+        // }
 
-        if (cvAsJSON['activities']) {
-            for (let i = 0; i<cvAsJSON['activities'].length; i++ ) {
-                const activitiesContext = new ContextBlock();
-                activitiesContext.addContextLine(`${cvAsJSON['activities']['title']}`)
-                activitiesContext.addContextLine(`${cvAsJSON['activities']['subtitle']}`)
-                activitiesContext.addField(
-                    `activities.${i}.description`,
-                    cvAsJSON['activities'][i]['description']
-                );
-                blocks.push(activitiesContext);
-            }
-        }
+        // if (cvAsJSON['activities']) {
+        //     for (let i = 0; i<cvAsJSON['activities'].length; i++ ) {
+        //         const activitiesContext = new ContextBlock();
+        //         activitiesContext.addContextLine(`${cvAsJSON['activities']['title']}`)
+        //         activitiesContext.addContextLine(`${cvAsJSON['activities']['subtitle']}`)
+        //         activitiesContext.addField(
+        //             `activities.${i}.description`,
+        //             cvAsJSON['activities'][i]['description']
+        //         );
+        //         blocks.push(activitiesContext);
+        //     }
+        // }
 
-        if (cvAsJSON['additional']) {
-            for (let i = 0; i<cvAsJSON['additional'].length; i++ ) {
-                const additionalContext = new ContextBlock();
-                additionalContext.addContextLine(`${cvAsJSON['additional']['title']}:`);
-                additionalContext.addField(
-                    `additional.${i}.content`,
-                    cvAsJSON['additional'][i]['content']
-                )
-                blocks.push(additionalContext);
-            }
-        }
+        // if (cvAsJSON['additional']) {
+        //     for (let i = 0; i<cvAsJSON['additional'].length; i++ ) {
+        //         const additionalContext = new ContextBlock();
+        //         additionalContext.addContextLine(`${cvAsJSON['additional']['title']}:`);
+        //         additionalContext.addField(
+        //             `additional.${i}.content`,
+        //             cvAsJSON['additional'][i]['content']
+        //         )
+        //         blocks.push(additionalContext);
+        //     }
+        // }
 
         return blocks;
     }

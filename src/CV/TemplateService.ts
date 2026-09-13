@@ -22,6 +22,9 @@ class TemplatePaths {
 
     public static RODO_CLAUSE_SECTION: string
     = `${TEMPLATE_PATH}/rodo-clause.template.html`
+
+    public static CUSTOM_HTML_SECTION: string
+    = `${TEMPLATE_PATH}/custom-html.template.html`
 }
 
 type TempalteVariables = { [key: string]: string }
