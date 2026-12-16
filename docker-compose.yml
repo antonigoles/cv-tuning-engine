@@ -32,6 +32,10 @@ services:
       ASSETS_FOLDER_PATH: /app/assets
       EXPORTS_FOLDER_PATH: /app/exports
       DATABASE_URL: postgres://${POSTGRES_USER:-cvtuner}:${POSTGRES_PASSWORD:-cvtuner_password}@db:5432/${POSTGRES_DB:-cv_tuning_engine}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-change-this-secret-to-a-long-random-string-in-prod}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:8080}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       LOCAL_MODEL: ${LOCAL_MODEL:-qwen3:14b-q4_K_M}
       OPEN_AI_TOKEN: ${OPEN_AI_TOKEN:-}
