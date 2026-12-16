@@ -45,8 +45,30 @@ const signOutBtn = document.getElementById("signOutBtn");
 const dashboardView = document.getElementById("dashboardView");
 const cvGrid = document.getElementById("cvGrid");
 const cvEmptyState = document.getElementById("cvEmptyState");
+const cvUsageBadge = document.getElementById("cvUsageBadge");
 const newCvBtn = document.getElementById("newCvBtn");
 const emptyNewCvBtn = document.getElementById("emptyNewCvBtn");
+
+// My Images dashboard & modal elements
+const imageGrid = document.getElementById("imageGrid");
+const imageEmptyState = document.getElementById("imageEmptyState");
+const storageUsageBadge = document.getElementById("storageUsageBadge");
+const uploadImageBtn = document.getElementById("uploadImageBtn");
+const emptyUploadImageBtn = document.getElementById("emptyUploadImageBtn");
+const uploadImageModal = document.getElementById("uploadImageModal");
+const closeUploadImageModal = document.getElementById("closeUploadImageModal");
+const cancelUploadImageBtn = document.getElementById("cancelUploadImageBtn");
+const uploadImageForm = document.getElementById("uploadImageForm");
+const tabUploadFile = document.getElementById("tabUploadFile");
+const tabUploadUrl = document.getElementById("tabUploadUrl");
+const uploadFilePanel = document.getElementById("uploadFilePanel");
+const uploadUrlPanel = document.getElementById("uploadUrlPanel");
+const imageFileInput = document.getElementById("imageFileInput");
+const imageUrlInput = document.getElementById("imageUrlInput");
+const imageCustomNameInput = document.getElementById("imageCustomNameInput");
+const imagePresetSelect = document.getElementById("imagePresetSelect");
+const uploadImageStatus = document.getElementById("uploadImageStatus");
+const submitUploadImageBtn = document.getElementById("submitUploadImageBtn");
 
 // Create CV modal
 const createCvModal = document.getElementById("createCvModal");
@@ -189,6 +211,9 @@ let authEnabled = false;
 let currentUser = null;
 let currentView = "dashboard"; // "dashboard" | "editor"
 let userCvs = [];
+let userImages = [];
+let userLimits = null;
+let uploadMode = "file"; // "file" | "url"
 let activeCv = null; // { id, title, data, createdAt, updatedAt }
 let isDirty = false;
 let isSaving = false;
@@ -298,6 +323,7 @@ document.addEventListener("keydown", (e) => {
         closeMoreMenu();
         hideCreateCvModal();
         hidePromptModal();
+        hideUploadImageModal();
     }
 });
 
@@ -446,7 +472,7 @@ backToListBtn.addEventListener("click", async () => {
         return;
     }
     showDashboardView(true);
-    await loadMyCvs();
+    await loadDashboardData();
 });
 
 window.addEventListener("hashchange", async () => {
@@ -555,6 +581,19 @@ function renderCvGrid() {
     }
 }
 
+function formatBytes(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function updateUsageBadges() {
+    if (!userLimits) return;
+    cvUsageBadge.textContent = `${userCvs.length} / ${userLimits.maxCvs}`;
+    const totalBytes = userImages.reduce((sum, img) => sum + img.sizeBytes, 0);
+    storageUsageBadge.textContent = `${formatBytes(totalBytes)} / ${formatBytes(userLimits.maxTotalStorageBytes)}`;
+}
+
 async function loadMyCvs() {
     const res = await apiFetch("/api/me/cvs");
     if (res.status === 401) {
@@ -568,7 +607,245 @@ async function loadMyCvs() {
     const data = await res.json();
     userCvs = data.cvs || [];
     renderCvGrid();
+    updateUsageBadges();
 }
+
+async function loadMyImages() {
+    const res = await apiFetch("/api/me/images");
+    if (res.status === 401) {
+        showAuthScreen();
+        return;
+    }
+    if (!res.ok) return;
+    const data = await res.json();
+    userImages = data.images || [];
+    renderImageGrid();
+    updateUsageBadges();
+}
+
+async function loadDashboardData() {
+    const usageRes = await apiFetch("/api/me/usage");
+    if (usageRes.ok) {
+        const usageData = await usageRes.json();
+        userLimits = usageData.limits;
+    }
+    await Promise.all([loadMyCvs(), loadMyImages()]);
+}
+
+function renderImageGrid() {
+    imageGrid.innerHTML = "";
+    if (userImages.length === 0) {
+        imageEmptyState.classList.remove("hidden");
+        return;
+    }
+    imageEmptyState.classList.add("hidden");
+
+    for (const img of userImages) {
+        const card = document.createElement("article");
+        card.className = "image-card";
+
+        const thumbWrap = document.createElement("div");
+        thumbWrap.className = "image-thumb-wrap";
+        const thumb = document.createElement("img");
+        thumb.className = "image-thumb";
+        thumb.src = `${img.path}?v=${encodeURIComponent(img.sizeBytes + "_" + img.width)}`;
+        thumb.alt = img.filename;
+        thumb.loading = "lazy";
+        thumbWrap.appendChild(thumb);
+
+        const body = document.createElement("div");
+        body.className = "image-card-body";
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "image-card-name";
+        nameEl.textContent = img.filename;
+        nameEl.title = img.filename;
+
+        const savedPct = img.originalSizeBytes > 0
+            ? Math.max(0, Math.round((1 - img.sizeBytes / img.originalSizeBytes) * 100))
+            : 0;
+        const metaEl = document.createElement("div");
+        metaEl.className = "image-card-meta";
+        metaEl.textContent = `${img.width}×${img.height} · ${formatBytes(img.sizeBytes)}${savedPct > 0 ? ` (-${savedPct}%)` : ""}`;
+
+        const actions = document.createElement("div");
+        actions.className = "image-card-actions";
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "card-action-btn";
+        copyBtn.textContent = "Copy URL";
+        copyBtn.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(img.url);
+                showToast("Public image URL copied!");
+            } catch {
+                prompt("Copy public image URL:", img.url);
+            }
+        });
+
+        const rightBtns = document.createElement("div");
+        rightBtns.className = "image-card-actions-right";
+
+        const resizeBtn = document.createElement("button");
+        resizeBtn.type = "button";
+        resizeBtn.className = "card-action-btn";
+        resizeBtn.title = "Resize to jobIcon size (100×100)";
+        resizeBtn.textContent = "100×100";
+        resizeBtn.addEventListener("click", async () => {
+            await resizeImagePreset(img.id, "jobIcon");
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "card-action-btn card-action-btn-danger";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", async () => {
+            await deleteImageById(img.id, img.filename);
+        });
+
+        rightBtns.appendChild(resizeBtn);
+        rightBtns.appendChild(delBtn);
+        actions.appendChild(copyBtn);
+        actions.appendChild(rightBtns);
+
+        body.appendChild(nameEl);
+        body.appendChild(metaEl);
+        body.appendChild(actions);
+
+        card.appendChild(thumbWrap);
+        card.appendChild(body);
+        imageGrid.appendChild(card);
+    }
+}
+
+async function resizeImagePreset(imageId, preset) {
+    const res = await apiFetch(`/api/me/images/${encodeURIComponent(imageId)}/resize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preset })
+    });
+    if (res.status === 401) {
+        showAuthScreen();
+        return;
+    }
+    const body = await res.json();
+    if (!res.ok) {
+        showToast(body.error || "Failed to resize image");
+        return;
+    }
+    await loadMyImages();
+    showToast(`Resized "${body.image.filename}" to ${body.image.width}×${body.image.height}`);
+}
+
+async function deleteImageById(imageId, filename) {
+    if (!confirm(`Delete image "${filename}"? Any CV using its URL will no longer show it.`)) return;
+    const res = await apiFetch(`/api/me/images/${encodeURIComponent(imageId)}`, {
+        method: "DELETE"
+    });
+    if (res.status === 401) {
+        showAuthScreen();
+        return;
+    }
+    if (!res.ok) {
+        showToast("Failed to delete image");
+        return;
+    }
+    await loadMyImages();
+    showToast(`Deleted "${filename}"`);
+}
+
+// Upload Image Modal
+function setUploadMode(mode) {
+    uploadMode = mode;
+    const isFile = mode === "file";
+    tabUploadFile.classList.toggle("active", isFile);
+    tabUploadUrl.classList.toggle("active", !isFile);
+    uploadFilePanel.classList.toggle("hidden", !isFile);
+    uploadUrlPanel.classList.toggle("hidden", isFile);
+    uploadImageStatus.textContent = "";
+}
+
+tabUploadFile.addEventListener("click", () => setUploadMode("file"));
+tabUploadUrl.addEventListener("click", () => setUploadMode("url"));
+
+function openUploadImageModal() {
+    uploadImageStatus.textContent = "";
+    imageFileInput.value = "";
+    imageUrlInput.value = "";
+    imageCustomNameInput.value = "";
+    imagePresetSelect.value = "default";
+    setUploadMode("file");
+    uploadImageModal.classList.remove("hidden");
+}
+
+function hideUploadImageModal() {
+    uploadImageModal.classList.add("hidden");
+}
+
+uploadImageBtn.addEventListener("click", openUploadImageModal);
+emptyUploadImageBtn.addEventListener("click", openUploadImageModal);
+closeUploadImageModal.addEventListener("click", hideUploadImageModal);
+cancelUploadImageBtn.addEventListener("click", hideUploadImageModal);
+
+uploadImageForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    uploadImageStatus.textContent = "";
+    const preset = imagePresetSelect.value;
+
+    submitUploadImageBtn.disabled = true;
+    try {
+        let res;
+        if (uploadMode === "file") {
+            const file = imageFileInput.files?.[0];
+            if (!file) {
+                uploadImageStatus.textContent = "Please choose an image file.";
+                return;
+            }
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("preset", preset);
+            res = await apiFetch("/api/me/images", {
+                method: "POST",
+                body: formData
+            });
+        } else {
+            const url = imageUrlInput.value.trim();
+            if (!url) {
+                uploadImageStatus.textContent = "Please enter an image URL.";
+                return;
+            }
+            res = await apiFetch("/api/me/images/from-url", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    url,
+                    filename: imageCustomNameInput.value.trim() || undefined,
+                    preset
+                })
+            });
+        }
+
+        if (res.status === 401) {
+            hideUploadImageModal();
+            showAuthScreen();
+            return;
+        }
+        const body = await res.json();
+        if (!res.ok) {
+            uploadImageStatus.textContent = body.error || "Upload failed.";
+            return;
+        }
+
+        hideUploadImageModal();
+        await loadMyImages();
+        showToast(`Uploaded "${body.image.filename}" (${formatBytes(body.image.sizeBytes)})`);
+    } catch (err) {
+        uploadImageStatus.textContent = `Upload failed: ${err.message}`;
+    } finally {
+        submitUploadImageBtn.disabled = false;
+    }
+});
 
 // Create CV modal
 function openCreateCvModal() {
@@ -801,7 +1078,7 @@ async function enterAppAsUser(user) {
         renderUserAvatar(user);
         userDisplayName.textContent = user.name || user.email;
         userDisplayName.title = user.email;
-        await loadMyCvs();
+        await loadDashboardData();
         await syncViewFromHash();
     } else {
         // Fallback mode when running without DB/auth
@@ -931,6 +1208,19 @@ function autoResizeIframe() {
     try {
         const doc = previewIframe.contentDocument;
         if (doc && doc.body) {
+            // Inject sleek dark scrollbar style for preview iframe only
+            if (!doc.getElementById("preview-scrollbar-style")) {
+                const style = doc.createElement("style");
+                style.id = "preview-scrollbar-style";
+                style.textContent = `
+                    html, body { scrollbar-width: thin; scrollbar-color: #353c52 #12151d; }
+                    ::-webkit-scrollbar { width: 7px; height: 7px; }
+                    ::-webkit-scrollbar-track { background: #12151d; }
+                    ::-webkit-scrollbar-thumb { background: #353c52; border-radius: 999px; }
+                    ::-webkit-scrollbar-thumb:hover { background: #4b5573; }
+                `;
+                doc.head?.appendChild(style);
+            }
             const height = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight, 1050);
             previewIframe.style.height = `${height + 40}px`;
         }

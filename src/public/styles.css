@@ -18,6 +18,30 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0;
+    scrollbar-width: thin;
+    scrollbar-color: #353c52 #12151d;
+}
+
+*::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+    background: #12151d;
+}
+
+*::-webkit-scrollbar-thumb {
+    background: #353c52;
+    border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: #4b5573;
+}
+
+*::-webkit-scrollbar-corner {
+    background: #12151d;
 }
 
 html, body {
@@ -434,6 +458,145 @@ body {
     font-size: 24px;
     font-weight: 600;
     margin-bottom: 4px;
+}
+
+.dashboard-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dashboard-section-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 40px 0 32px;
+}
+
+.empty-state-compact {
+    margin-top: 12px;
+    padding: 32px 24px;
+}
+
+/* My Images Grid */
+.image-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+}
+
+.image-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.15s;
+}
+
+.image-card:hover {
+    border-color: #3d455c;
+}
+
+.image-thumb-wrap {
+    height: 124px;
+    background: #10131b;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    overflow: hidden;
+}
+
+.image-thumb {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+}
+
+.image-card-body {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+}
+
+.image-card-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.image-card-meta {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+}
+
+.image-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+}
+
+.image-card-actions-right {
+    display: flex;
+    gap: 6px;
+    position: relative;
+}
+
+.auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    background: var(--bg);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 10px;
+}
+
+.auth-tab {
+    height: 30px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.auth-tab.active {
+    background: var(--surface-elevated);
+    color: var(--text);
+}
+
+.upload-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.file-input-box {
+    width: 100%;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px dashed var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12.5px;
+    cursor: pointer;
 }
 
 .dashboard-subtitle {

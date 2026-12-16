@@ -108,12 +108,15 @@
             </div>
         </header>
 
-        <!-- Dashboard View: List of User's CVs -->
+        <!-- Dashboard View: List of User's CVs & Images -->
         <section id="dashboardView" class="dashboard-view hidden">
             <div class="dashboard-container">
                 <div class="dashboard-header">
                     <div>
-                        <h1 class="dashboard-title">My CVs</h1>
+                        <div class="dashboard-title-row">
+                            <h1 class="dashboard-title">My CVs</h1>
+                            <span id="cvUsageBadge" class="badge badge-idle"></span>
+                        </div>
                         <p class="dashboard-subtitle">Select a CV to edit or create a new one.</p>
                     </div>
                     <button id="newCvBtn" class="control btn btn-accent btn-lg" type="button">
@@ -129,6 +132,33 @@
                     <p>Create your first CV to start editing with live preview.</p>
                     <button id="emptyNewCvBtn" class="control btn btn-accent btn-lg" type="button">
                         + Create your first CV
+                    </button>
+                </div>
+
+                <!-- My Images Section -->
+                <div class="dashboard-section-divider"></div>
+
+                <div class="dashboard-header">
+                    <div>
+                        <div class="dashboard-title-row">
+                            <h2 class="dashboard-title">My Images</h2>
+                            <span id="storageUsageBadge" class="badge badge-idle"></span>
+                        </div>
+                        <p class="dashboard-subtitle">Uploaded images are strongly compressed (WebP) and get a public URL for your CVs.</p>
+                    </div>
+                    <button id="uploadImageBtn" class="control btn btn-accent btn-lg" type="button">
+                        + Upload Image
+                    </button>
+                </div>
+
+                <div id="imageGrid" class="image-grid"></div>
+
+                <div id="imageEmptyState" class="empty-state empty-state-compact hidden">
+                    <div class="empty-icon">&#128444;&#65039;</div>
+                    <h2>No images yet</h2>
+                    <p>Upload an image from your device or a URL to get a public link for CV icons and photos.</p>
+                    <button id="emptyUploadImageBtn" class="control btn btn-accent btn-lg" type="button">
+                        + Upload your first image
                     </button>
                 </div>
             </div>
@@ -313,6 +343,51 @@
                     <button id="runGeneratePromptBtn" class="control btn btn-accent" type="button">Generate Prompt</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Upload Image Modal -->
+    <div id="uploadImageModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="uploadImageModalTitle">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="uploadImageModalTitle">Upload Image</h2>
+                <button id="closeUploadImageModal" class="icon-btn" type="button" aria-label="Close">&times;</button>
+            </div>
+            <form id="uploadImageForm">
+                <div class="modal-body">
+                    <div class="auth-tabs">
+                        <button id="tabUploadFile" class="auth-tab active" type="button">From File</button>
+                        <button id="tabUploadUrl" class="auth-tab" type="button">From URL</button>
+                    </div>
+
+                    <div id="uploadFilePanel" class="upload-panel">
+                        <label class="field-label" for="imageFileInput">Image file (PNG, JPEG, WebP, GIF, AVIF, SVG — max 8 MB)</label>
+                        <input id="imageFileInput" class="file-input-box" type="file" accept="image/*">
+                    </div>
+
+                    <div id="uploadUrlPanel" class="upload-panel hidden">
+                        <label class="field-label" for="imageUrlInput">Image URL</label>
+                        <input id="imageUrlInput" class="text-input" type="url" placeholder="https://example.com/logo.png">
+
+                        <label class="field-label" for="imageCustomNameInput" style="margin-top: 6px;">Filename (optional)</label>
+                        <input id="imageCustomNameInput" class="text-input" type="text" placeholder="e.g. company-logo">
+                    </div>
+
+                    <label class="field-label" for="imagePresetSelect" style="margin-top: 8px;">Resize preset (strong WebP compression is always applied)</label>
+                    <select id="imagePresetSelect" class="control select language-select">
+                        <option value="default">Original aspect ratio (max 1600px)</option>
+                        <option value="jobIcon">Resize to jobIcon size (100×100 square)</option>
+                        <option value="avatar">Resize to profile photo (256×256 square)</option>
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <span id="uploadImageStatus" class="modal-status"></span>
+                    <div class="modal-actions">
+                        <button id="cancelUploadImageBtn" class="control btn" type="button">Cancel</button>
+                        <button id="submitUploadImageBtn" class="control btn btn-accent" type="submit">Upload &amp; Compress</button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 
