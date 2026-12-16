@@ -15,14 +15,14 @@ class CVRodoClause implements CVSection {
 
     renderFromTemplate(): Promise<string> {
         const templatedPattern = TemplateService.renderFromString(
-            this.data.PATTERN,
+            TemplateService.escapeHtml(this.data.PATTERN),
             {
-                "COMPANY_NAME": this.data.COMPANY_NAME
+                "COMPANY_NAME": TemplateService.escapeHtml(this.data.COMPANY_NAME)
             }
         );
 
         const modifiedData = {
-            ...this.data,
+            "COMPANY_NAME": TemplateService.escapeHtml(this.data.COMPANY_NAME),
             "PATTERN": templatedPattern,
         }
         return TemplateService.renderFromTemplate(

@@ -1,4 +1,5 @@
 import CVListSectionElements from "./CVListSectionElement.ts";
+import { TemplateService } from "./TemplateService.ts";
 
 type CVWorkExperienceData = {
     company: string,
@@ -34,8 +35,8 @@ class CVWorkExperience extends CVListSectionElements {
           "SECTION_HEADER_RIGHT_TOP": data.location,
           "SECTION_HEADER_RIGHT_BOTTOM": data.date,
 
-          "SECTION_DESCRIPTION": data
-            .bulletPoints.map(bulletPoint => `${bulletPoint}</br>`).join(""),
+          "SECTION_DESCRIPTION": (Array.isArray(data.bulletPoints) ? data.bulletPoints : [])
+            .map(bulletPoint => `${TemplateService.escapeHtml(bulletPoint)}</br>`).join(""),
           "SECTION_HEADER_LEFT_ICON_URL": data.iconUrl,
         });
         this.workExperienceData = data;

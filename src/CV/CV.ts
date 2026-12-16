@@ -30,12 +30,12 @@ class CV implements Renderable, Serializable {
         return await TemplateService.renderFromTemplate(
             TemplatePaths.BASE, 
             {
-                "NAME": this.name,
-                "LAST_NAME": this.lastName,
-                "LOCATION": this.location,
-                "PHONE": this.phone,
-                "EMAIL": this.email,
-                "CV_SUMMARY": this.summary, 
+                "NAME": TemplateService.escapeHtml(this.name),
+                "LAST_NAME": TemplateService.escapeHtml(this.lastName),
+                "LOCATION": TemplateService.escapeHtml(this.location),
+                "PHONE": TemplateService.escapeHtml(this.phone),
+                "EMAIL": TemplateService.escapeHtml(this.email),
+                "CV_SUMMARY": TemplateService.escapeHtml(this.summary), 
                 "CV_CONTENT": renderedSections
             }
         );

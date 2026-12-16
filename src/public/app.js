@@ -1434,6 +1434,18 @@ fileInput.addEventListener("change", async (e) => {
     }
 });
 
+function triggerBlobDownload(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 async function exportCurrentCV() {
     closeMoreMenu();
     let parsed;
@@ -1445,22 +1457,26 @@ async function exportCurrentCV() {
     }
 
     const base = activeCv?.title || `${parsed.name || "cv"}_${parsed.lastName || "export"}`;
-    const defaultName = base.toLowerCase().replace(/[^a-z0-9_-]+/g, "_");
-    const filename = prompt("Export filename (saved in exports/):", defaultName);
-    if (!filename) return;
+    const defaultName = base.toLowerCase().replace(/[^a-z0-9_-]+/g, "_") || "cv_export";
 
     try {
-        const res = await apiFetch("/api/exports", {
+        const res = await apiFetch("/api/cv/render/html?format=html", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cv: parsed, filename, saveJson: true })
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "text/html"
+            },
+            body: JSON.stringify(parsed)
         });
-        const data = await res.json();
         if (!res.ok) {
-            showError(data.error || "Export failed");
+            const err = await res.json().catch(() => ({ error: "Export failed" }));
+            showError(err.error || "Export failed");
             return;
         }
-        showToast(`Saved ${data.html.filename} & ${data.json.filename}`);
+        const html = await res.text();
+        triggerBlobDownload(html, `${defaultName}.html`, "text/html; charset=utf-8");
+        triggerBlobDownload(JSON.stringify(parsed, null, 4), `${defaultName}.json`, "application/json; charset=utf-8");
+        showToast(`Downloaded ${defaultName}.html & ${defaultName}.json`);
     } catch (err) {
         showError(`Export failed: ${err.message}`);
     }
