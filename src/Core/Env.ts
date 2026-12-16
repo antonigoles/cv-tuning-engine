@@ -28,6 +28,10 @@ class Env {
     public static getModelName(): string {
         return Env.readVariableOrCrash('LOCAL_MODEL')
     }
+
+    public static getDatabaseURL(): string | null {
+        return Deno.env.get('DATABASE_URL') ?? null;
+    }
 }
 
 export default Env;
