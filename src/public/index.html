@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CV Tuning Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Lato:wght@400;700&family=Merriweather:wght@400;700&family=Open+Sans:wght@400;600&family=Roboto:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -194,17 +197,40 @@
                 <div class="pane-header">
                     <span class="pane-title">Live Preview</span>
                     <div class="preview-controls">
-                        <select id="fontSelect" class="mini-select" title="CV Font Family">
-                            <option value="Arial">Font: Arial</option>
-                            <option value="Inter">Font: Inter</option>
-                            <option value="Open Sans">Font: Open Sans</option>
-                            <option value="Lato">Font: Lato</option>
-                            <option value="Roboto">Font: Roboto</option>
-                            <option value="Source Sans 3">Font: Source Sans 3</option>
-                            <option value="Merriweather">Font: Merriweather</option>
-                            <option value="Georgia">Font: Georgia</option>
-                            <option value="JetBrains Mono">Font: JetBrains Mono</option>
-                        </select>
+                        <div class="menu-wrapper" id="fontPickerWrapper">
+                            <button id="fontPickerBtn" class="mini-btn mini-picker-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Choose CV font">
+                                <span id="fontPickerLabel">Font: Arial</span>
+                                <span class="caret">&#9662;</span>
+                            </button>
+                            <div id="fontPickerMenu" class="dropdown-menu font-picker-menu hidden" role="menu"></div>
+                        </div>
+
+                        <div class="menu-wrapper" id="spacingPickerWrapper">
+                            <button id="spacingPickerBtn" class="mini-btn mini-picker-btn" type="button" aria-haspopup="true" aria-expanded="false" title="Line height &amp; letter spacing">
+                                <span>Spacing</span>
+                                <span class="caret">&#9662;</span>
+                            </button>
+                            <div id="spacingPopover" class="dropdown-menu spacing-popover hidden" role="dialog" aria-label="Typography spacing">
+                                <div class="spacing-row">
+                                    <div class="spacing-row-head">
+                                        <label for="lineHeightSlider">Line height</label>
+                                        <span id="lineHeightValue" class="pane-meta">1.35</span>
+                                    </div>
+                                    <input id="lineHeightSlider" class="spacing-slider" type="range" min="0.9" max="2.2" step="0.05" value="1.35">
+                                </div>
+                                <div class="spacing-row">
+                                    <div class="spacing-row-head">
+                                        <label for="letterSpacingSlider">Letter spacing</label>
+                                        <span id="letterSpacingValue" class="pane-meta">0.0px</span>
+                                    </div>
+                                    <input id="letterSpacingSlider" class="spacing-slider" type="range" min="-0.5" max="2.5" step="0.1" value="0">
+                                </div>
+                                <div class="spacing-footer">
+                                    <button id="resetSpacingBtn" class="mini-btn" type="button">Reset defaults</button>
+                                </div>
+                            </div>
+                        </div>
+
                         <button id="viewModeBtn" class="mini-btn" type="button" title="Toggle A4 paper vs Full width">A4 Paper</button>
                         <button id="refreshBtn" class="mini-btn" type="button" title="Force re-render">Refresh</button>
                     </div>

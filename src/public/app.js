@@ -93,7 +93,18 @@ const fileInput = document.getElementById("fileInput");
 const formatBtn = document.getElementById("formatBtn");
 const exportBtn = document.getElementById("exportBtn");
 const printBtn = document.getElementById("printBtn");
-const fontSelect = document.getElementById("fontSelect");
+const fontPickerWrapper = document.getElementById("fontPickerWrapper");
+const fontPickerBtn = document.getElementById("fontPickerBtn");
+const fontPickerLabel = document.getElementById("fontPickerLabel");
+const fontPickerMenu = document.getElementById("fontPickerMenu");
+const spacingPickerWrapper = document.getElementById("spacingPickerWrapper");
+const spacingPickerBtn = document.getElementById("spacingPickerBtn");
+const spacingPopover = document.getElementById("spacingPopover");
+const lineHeightSlider = document.getElementById("lineHeightSlider");
+const lineHeightValue = document.getElementById("lineHeightValue");
+const letterSpacingSlider = document.getElementById("letterSpacingSlider");
+const letterSpacingValue = document.getElementById("letterSpacingValue");
+const resetSpacingBtn = document.getElementById("resetSpacingBtn");
 const viewModeBtn = document.getElementById("viewModeBtn");
 const refreshBtn = document.getElementById("refreshBtn");
 const splitter = document.getElementById("splitter");
@@ -129,6 +140,8 @@ function createFullExampleCV() {
         email: "alex.rivera@example.com",
         summary: "Full-Stack Software Engineer with 5+ years of experience designing scalable APIs, distributed systems, and developer tools.",
         font: "Inter",
+        lineHeight: 1.35,
+        letterSpacing: 0,
         order: [
             "workExperience",
             "education",
@@ -318,11 +331,19 @@ document.addEventListener("click", (e) => {
     if (!moreMenuWrapper.contains(e.target)) {
         closeMoreMenu();
     }
+    if (!fontPickerWrapper.contains(e.target)) {
+        closeFontPicker();
+    }
+    if (!spacingPickerWrapper.contains(e.target)) {
+        closeSpacingPopover();
+    }
 });
 
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
         closeMoreMenu();
+        closeFontPicker();
+        closeSpacingPopover();
         hideCreateCvModal();
         hidePromptModal();
         hideUploadImageModal();
@@ -1285,27 +1306,127 @@ function parseEditorJson() {
     return JSON.parse(raw);
 }
 
-function syncFontDropdownFromJson(parsed) {
-    const raw = typeof parsed?.font === "string" ? parsed.font.trim() : "Arial";
-    const match = Array.from(fontSelect.options).find(
-        (opt) => opt.value.toLowerCase() === raw.toLowerCase(),
-    );
-    fontSelect.value = match ? match.value : "Arial";
+const CV_FONT_OPTIONS = [
+    { name: "Arial", cssFamily: '"Arial", Helvetica, sans-serif', sample: "Classic" },
+    { name: "Inter", cssFamily: '"Inter", sans-serif', sample: "Modern" },
+    { name: "Open Sans", cssFamily: '"Open Sans", sans-serif', sample: "Clean" },
+    { name: "Lato", cssFamily: '"Lato", sans-serif', sample: "Warm" },
+    { name: "Roboto", cssFamily: '"Roboto", sans-serif', sample: "Geometric" },
+    { name: "Source Sans 3", cssFamily: '"Source Sans 3", sans-serif', sample: "Editorial" },
+    { name: "Merriweather", cssFamily: '"Merriweather", Georgia, serif', sample: "Serif" },
+    { name: "Georgia", cssFamily: 'Georgia, "Times New Roman", serif', sample: "Classic Serif" },
+    { name: "JetBrains Mono", cssFamily: '"JetBrains Mono", monospace', sample: "Mono" },
+];
+
+let selectedFontName = "Arial";
+
+function closeFontPicker() {
+    fontPickerMenu.classList.add("hidden");
+    fontPickerBtn.setAttribute("aria-expanded", "false");
 }
 
-fontSelect.addEventListener("change", () => {
+function closeSpacingPopover() {
+    spacingPopover.classList.add("hidden");
+    spacingPickerBtn.setAttribute("aria-expanded", "false");
+}
+
+function renderFontPickerMenu() {
+    fontPickerMenu.innerHTML = "";
+    for (const font of CV_FONT_OPTIONS) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dropdown-item font-option-item" + (font.name === selectedFontName ? " active" : "");
+        btn.setAttribute("role", "menuitem");
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "font-option-name";
+        nameSpan.style.fontFamily = font.cssFamily;
+        nameSpan.textContent = font.name;
+
+        const sampleSpan = document.createElement("span");
+        sampleSpan.className = "font-option-sample";
+        sampleSpan.style.fontFamily = font.cssFamily;
+        sampleSpan.textContent = `Aa · ${font.sample}`;
+
+        btn.appendChild(nameSpan);
+        btn.appendChild(sampleSpan);
+        btn.addEventListener("click", () => {
+            applyTypographyChange({ font: font.name });
+            closeFontPicker();
+        });
+        fontPickerMenu.appendChild(btn);
+    }
+}
+
+fontPickerBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeSpacingPopover();
+    closeMoreMenu();
+    const isHidden = fontPickerMenu.classList.toggle("hidden");
+    fontPickerBtn.setAttribute("aria-expanded", String(!isHidden));
+});
+
+spacingPickerBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeFontPicker();
+    closeMoreMenu();
+    const isHidden = spacingPopover.classList.toggle("hidden");
+    spacingPickerBtn.setAttribute("aria-expanded", String(!isHidden));
+});
+
+function applyTypographyChange(patch) {
     let parsed;
     try {
         parsed = parseEditorJson();
     } catch (err) {
-        showError(`Fix JSON before changing font: ${err.message}`);
+        showError(`Fix JSON before changing typography: ${err.message}`);
         return;
     }
-    parsed.font = fontSelect.value;
+    if (patch.font !== undefined) parsed.font = patch.font;
+    if (patch.lineHeight !== undefined) parsed.lineHeight = patch.lineHeight;
+    if (patch.letterSpacing !== undefined) parsed.letterSpacing = patch.letterSpacing;
+
     setEditorValue(parsed, true);
     setDirty(true);
     scheduleAutoSave();
+}
+
+function syncTypographyControlsFromJson(parsed) {
+    const rawFont = typeof parsed?.font === "string" ? parsed.font.trim() : "Arial";
+    const match = CV_FONT_OPTIONS.find((f) => f.name.toLowerCase() === rawFont.toLowerCase()) || CV_FONT_OPTIONS[0];
+    selectedFontName = match.name;
+    fontPickerLabel.textContent = `Font: ${match.name}`;
+    fontPickerLabel.style.fontFamily = match.cssFamily;
+    renderFontPickerMenu();
+
+    const lh = Number.isFinite(Number(parsed?.lineHeight)) ? Number(parsed.lineHeight) : 1.35;
+    const clampedLh = Math.round(Math.min(2.2, Math.max(0.9, lh)) * 100) / 100;
+    lineHeightSlider.value = String(clampedLh);
+    lineHeightValue.textContent = clampedLh.toFixed(2);
+
+    const ls = Number.isFinite(Number(parsed?.letterSpacing)) ? Number(parsed.letterSpacing) : 0;
+    const clampedLs = Math.round(Math.min(2.5, Math.max(-0.5, ls)) * 10) / 10;
+    letterSpacingSlider.value = String(clampedLs);
+    letterSpacingValue.textContent = `${clampedLs.toFixed(1)}px`;
+}
+
+lineHeightSlider.addEventListener("input", () => {
+    const val = Number(lineHeightSlider.value);
+    lineHeightValue.textContent = val.toFixed(2);
+    applyTypographyChange({ lineHeight: val });
 });
+
+letterSpacingSlider.addEventListener("input", () => {
+    const val = Number(letterSpacingSlider.value);
+    letterSpacingValue.textContent = `${val.toFixed(1)}px`;
+    applyTypographyChange({ letterSpacing: val });
+});
+
+resetSpacingBtn.addEventListener("click", () => {
+    applyTypographyChange({ lineHeight: 1.35, letterSpacing: 0 });
+});
+
+renderFontPickerMenu();
 
 async function renderNow() {
     clearTimeout(renderTimer);
@@ -1313,7 +1434,7 @@ async function renderNow() {
     let parsed;
     try {
         parsed = parseEditorJson();
-        syncFontDropdownFromJson(parsed);
+        syncTypographyControlsFromJson(parsed);
         showError("");
     } catch (err) {
         setStatus("Invalid JSON", "error");

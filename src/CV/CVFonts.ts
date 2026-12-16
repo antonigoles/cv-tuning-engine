@@ -70,6 +70,8 @@ export const SUPPORTED_CV_FONTS: readonly CVFontConfig[] = [
 ] as const;
 
 export const DEFAULT_CV_FONT = SUPPORTED_CV_FONTS[0];
+export const DEFAULT_LINE_HEIGHT = 1.35;
+export const DEFAULT_LETTER_SPACING = 0;
 
 export function resolveCVFont(fontName?: string | null): CVFontConfig {
     if (!fontName || typeof fontName !== "string") {
@@ -80,6 +82,18 @@ export function resolveCVFont(fontName?: string | null): CVFontConfig {
         SUPPORTED_CV_FONTS.find((f) => f.name.toLowerCase() === normalized) ??
         DEFAULT_CV_FONT
     );
+}
+
+export function resolveLineHeight(value?: unknown): number {
+    const num = typeof value === "number" ? value : Number(value);
+    if (!Number.isFinite(num)) return DEFAULT_LINE_HEIGHT;
+    return Math.round(Math.min(2.5, Math.max(0.9, num)) * 100) / 100;
+}
+
+export function resolveLetterSpacing(value?: unknown): number {
+    const num = typeof value === "number" ? value : Number(value);
+    if (!Number.isFinite(num)) return DEFAULT_LETTER_SPACING;
+    return Math.round(Math.min(5, Math.max(-1, num)) * 100) / 100;
 }
 
 export function buildFontLinkTag(font: CVFontConfig): string {

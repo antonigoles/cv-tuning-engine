@@ -8,7 +8,14 @@ import { TemplatePaths, TemplateService } from './TemplateService.ts';
 import CVEducationSection from './CVEducationSection.ts';
 import CVRodoClause from './CVRodoClause.ts';
 import CVCustomHTML from './CVCustomHTML.ts';
-import { buildFontLinkTag, resolveCVFont } from './CVFonts.ts';
+import {
+    buildFontLinkTag,
+    DEFAULT_LETTER_SPACING,
+    DEFAULT_LINE_HEIGHT,
+    resolveCVFont,
+    resolveLetterSpacing,
+    resolveLineHeight,
+} from './CVFonts.ts';
 
 class CV implements Renderable, Serializable {
     private sections: CVSection[] = [];
@@ -20,7 +27,9 @@ class CV implements Renderable, Serializable {
         private phone: string,
         private email: string,
         private summary: string = "",
-        private font: string = "Arial"
+        private font: string = "Arial",
+        private lineHeight: number = DEFAULT_LINE_HEIGHT,
+        private letterSpacing: number = DEFAULT_LETTER_SPACING
     ) {}
     
     async renderFromTemplate(): Promise<string> {
@@ -29,12 +38,16 @@ class CV implements Renderable, Serializable {
             renderedSections += await section.renderFromTemplate();
         }
         const resolvedFont = resolveCVFont(this.font);
+        const resolvedLineHeight = resolveLineHeight(this.lineHeight);
+        const resolvedLetterSpacing = resolveLetterSpacing(this.letterSpacing);
         
         return await TemplateService.renderFromTemplate(
             TemplatePaths.BASE, 
             {
                 "FONT_LINK": buildFontLinkTag(resolvedFont),
                 "FONT_FAMILY": resolvedFont.cssFamily,
+                "LINE_HEIGHT": String(resolvedLineHeight),
+                "LETTER_SPACING": `${resolvedLetterSpacing}px`,
                 "NAME": this.name,
                 "LAST_NAME": this.lastName,
                 "LOCATION": this.location,
@@ -59,6 +72,8 @@ class CV implements Renderable, Serializable {
             email: this.email,
             summary: this.summary,
             font: resolveCVFont(this.font).name,
+            lineHeight: resolveLineHeight(this.lineHeight),
+            letterSpacing: resolveLetterSpacing(this.letterSpacing),
             workExperience: [],
             education: [],
             activities: [],

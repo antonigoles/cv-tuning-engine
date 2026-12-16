@@ -85,6 +85,8 @@ function extractCVPayload(body: any): Record<string, any> {
         "customHTML",
         "order",
         "font",
+        "lineHeight",
+        "letterSpacing",
     ];
     const hasAnyKnownKey = knownKeys.some((key) => key in candidate);
     if (!hasAnyKnownKey) {

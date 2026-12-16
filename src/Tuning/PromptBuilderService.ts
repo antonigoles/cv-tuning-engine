@@ -99,7 +99,7 @@ ${level.instructions}
 === STRICT OUTPUT RULES ===
 1. Return ONLY a single valid JSON object — no explanations, no commentary, no surrounding prose.
 2. Preserve the exact JSON structure and field names so the result can be pasted directly back into the CV editor.
-3. Preserve personal contact fields (name, lastName, location, phone, email) and any optional fields present in the original JSON such as "font", "order", "iconUrl", "customHTML", and "RODOClause" unless the advert specifically requires updating the company name in "RODOClause".
+3. Preserve personal contact fields (name, lastName, location, phone, email) and any optional fields present in the original JSON such as "font", "lineHeight", "letterSpacing", "order", "iconUrl", "customHTML", and "RODOClause" unless the advert specifically requires updating the company name in "RODOClause".
 ${languageRule}
 5. Ensure all strings are properly JSON-escaped and there are no trailing commas.
 

@@ -346,6 +346,8 @@ Deno.test("Authenticated CV render preserves inline HTML while enforcing CSP and
     const richCV = {
         ...sampleCV,
         font: "Inter",
+        lineHeight: 1.55,
+        letterSpacing: 0.4,
         summary: "Built <strong>high-scale</strong> systems",
         workExperience: [
             {
@@ -373,6 +375,8 @@ Deno.test("Authenticated CV render preserves inline HTML while enforcing CSP and
     assert(html.includes("<strong>high-scale</strong>"), "inline HTML in summary should be preserved");
     assert(html.includes("<b>PostgreSQL</b>"), "inline HTML in bulletPoints should be preserved");
     assert(html.includes('font-family: "Inter", sans-serif;'), "selected CV font should be applied");
+    assert(html.includes("line-height: 1.55;"), "lineHeight should be applied");
+    assert(html.includes("letter-spacing: 0.4px;"), "letterSpacing should be applied");
     assert(html.includes("family=Inter"), "Google Fonts stylesheet for Inter should be included");
     assert(!html.includes("javascript:alert"), "javascript: iconUrl must still be stripped");
 });

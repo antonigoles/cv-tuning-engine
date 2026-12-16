@@ -23,7 +23,9 @@ class CVFactory  {
             data.phone ?? "+0 000 000 000",
             data.email ?? "example@email.com",
             data.summary ?? "",
-            data.font ?? "Arial"
+            data.font ?? "Arial",
+            data.lineHeight,
+            data.letterSpacing
         );
 
         const section_order = data.order ?? [];
