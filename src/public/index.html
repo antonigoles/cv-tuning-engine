@@ -3,9 +3,108 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CV Tuner UI</title>
+    <title>CV Tuning Engine — Live Editor</title>
+    <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-    
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-dot"></span>
+            <span class="brand-title">CV Tuning Engine</span>
+        </div>
+
+        <div class="toolbar">
+            <select id="assetSelect" class="control select" title="Load CV from assets">
+                <option value="">Load from assets...</option>
+            </select>
+
+            <label class="control btn" title="Import local JSON file">
+                Import JSON
+                <input id="fileInput" type="file" accept=".json,application/json" hidden>
+            </label>
+
+            <button id="formatBtn" class="control btn" title="Format JSON (Ctrl+Shift+F)">Format</button>
+            <button id="tuneBtn" class="control btn btn-accent" title="Tune CV with LLM">Tune (LLM)</button>
+            <button id="exportBtn" class="control btn" title="Save HTML &amp; JSON to exports (Ctrl+S)">Export</button>
+            <button id="printBtn" class="control btn" title="Print or Save as PDF">Print / PDF</button>
+        </div>
+
+        <div class="status-area">
+            <span id="statusBadge" class="badge badge-idle">Ready</span>
+        </div>
+    </header>
+
+    <main class="workspace" id="workspace">
+        <section class="pane pane-editor" id="editorPane">
+            <div class="pane-header">
+                <span class="pane-title">CV JSON</span>
+                <span id="cursorInfo" class="pane-meta">Ln 1, Col 1</span>
+            </div>
+            <div class="editor-shell">
+                <pre id="lineNumbers" class="line-numbers" aria-hidden="true">1</pre>
+                <textarea
+                    id="jsonEditor"
+                    class="json-editor"
+                    spellcheck="false"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    placeholder="Paste or load CV JSON here..."
+                ></textarea>
+            </div>
+            <div id="errorBar" class="error-bar hidden"></div>
+        </section>
+
+        <div id="splitter" class="splitter" title="Drag to resize"></div>
+
+        <section class="pane pane-preview" id="previewPane">
+            <div class="pane-header">
+                <span class="pane-title">Live Preview</span>
+                <div class="preview-controls">
+                    <button id="viewModeBtn" class="mini-btn" title="Toggle A4 paper vs Full width">A4 Paper</button>
+                    <button id="refreshBtn" class="mini-btn" title="Force re-render">Refresh</button>
+                </div>
+            </div>
+            <div class="preview-stage" id="previewStage">
+                <div class="paper-frame" id="paperFrame">
+                    <iframe id="previewIframe" title="CV Live Preview"></iframe>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- LLM Tune Modal -->
+    <div id="tuneModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tuneModalTitle">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="tuneModalTitle">Tune CV with LLM</h2>
+                <button id="closeTuneModal" class="icon-btn" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <label class="field-label" for="advertSelect">Load advert from assets (optional)</label>
+                <select id="advertSelect" class="control select full-width">
+                    <option value="">None (universal tuning)</option>
+                </select>
+
+                <label class="field-label" for="advertText">Job advert text (leave empty for universal tuning)</label>
+                <textarea
+                    id="advertText"
+                    class="advert-textarea"
+                    rows="8"
+                    placeholder="Paste job description here..."
+                ></textarea>
+            </div>
+            <div class="modal-footer">
+                <span id="tuneStatus" class="tune-status"></span>
+                <div class="modal-actions">
+                    <button id="cancelTuneBtn" class="control btn">Cancel</button>
+                    <button id="runTuneBtn" class="control btn btn-accent">Run Tuning</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="/app.js"></script>
 </body>
 </html>
