@@ -14,7 +14,20 @@ const dirtyDot = document.getElementById("dirtyDot");
 const editorActions = document.getElementById("editorActions");
 const saveStateBadge = document.getElementById("saveStateBadge");
 const statusBadge = document.getElementById("statusBadge");
+const generatePromptBtn = document.getElementById("generatePromptBtn");
 const saveCvBtn = document.getElementById("saveCvBtn");
+
+// Generate Prompt modal elements
+const promptModal = document.getElementById("promptModal");
+const closePromptModal = document.getElementById("closePromptModal");
+const cancelPromptBtn = document.getElementById("cancelPromptBtn");
+const promptAdvertInput = document.getElementById("promptAdvertInput");
+const promptOutputSection = document.getElementById("promptOutputSection");
+const promptOutputText = document.getElementById("promptOutputText");
+const promptCharCount = document.getElementById("promptCharCount");
+const promptModalStatus = document.getElementById("promptModalStatus");
+const copyPromptBtn = document.getElementById("copyPromptBtn");
+const runGeneratePromptBtn = document.getElementById("runGeneratePromptBtn");
 const moreMenuWrapper = document.getElementById("moreMenuWrapper");
 const moreMenuBtn = document.getElementById("moreMenuBtn");
 const moreMenu = document.getElementById("moreMenu");
@@ -283,6 +296,87 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
         closeMoreMenu();
         hideCreateCvModal();
+        hidePromptModal();
+    }
+});
+
+// ========================
+// Generate Prompt for AI
+// ========================
+
+function openPromptModal() {
+    promptModalStatus.textContent = "";
+    promptModal.classList.remove("hidden");
+    promptAdvertInput.focus();
+}
+
+function hidePromptModal() {
+    promptModal.classList.add("hidden");
+}
+
+generatePromptBtn.addEventListener("click", openPromptModal);
+closePromptModal.addEventListener("click", hidePromptModal);
+cancelPromptBtn.addEventListener("click", hidePromptModal);
+
+runGeneratePromptBtn.addEventListener("click", async () => {
+    promptModalStatus.textContent = "";
+
+    let parsedCv;
+    try {
+        parsedCv = parseEditorJson();
+    } catch (err) {
+        promptModalStatus.textContent = `Fix JSON in editor first: ${err.message}`;
+        return;
+    }
+
+    const advert = promptAdvertInput.value.trim();
+    if (!advert) {
+        promptModalStatus.textContent = "Wklej treść ogłoszenia o pracę.";
+        promptAdvertInput.focus();
+        return;
+    }
+
+    const selectedAggression = promptModal.querySelector('input[name="promptAggression"]:checked')?.value || "light_polish";
+
+    runGeneratePromptBtn.disabled = true;
+    try {
+        const res = await apiFetch("/api/cv/generate-prompt", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                cv: parsedCv,
+                advert,
+                aggression: selectedAggression
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            promptModalStatus.textContent = data.error || "Failed to generate prompt.";
+            return;
+        }
+
+        promptOutputText.value = data.prompt;
+        promptCharCount.textContent = `${data.characterCount.toLocaleString()} chars`;
+        promptOutputSection.classList.remove("hidden");
+        copyPromptBtn.classList.remove("hidden");
+        promptOutputText.scrollTop = 0;
+    } catch (err) {
+        promptModalStatus.textContent = `Request failed: ${err.message}`;
+    } finally {
+        runGeneratePromptBtn.disabled = false;
+    }
+});
+
+copyPromptBtn.addEventListener("click", async () => {
+    const text = promptOutputText.value;
+    if (!text) return;
+    try {
+        await navigator.clipboard.writeText(text);
+        showToast("Prompt copied to clipboard!");
+    } catch {
+        promptOutputText.select();
+        document.execCommand("copy");
+        showToast("Prompt copied to clipboard!");
     }
 });
 

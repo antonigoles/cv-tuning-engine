@@ -574,3 +574,46 @@ Deno.test("Session-authenticated /api/me and /api/me/cvs with user isolation", a
         await cleanup();
     }
 });
+
+Deno.test("POST /api/cv/generate-prompt supports all 4 aggression levels and validation", async () => {
+    const { req, cleanup } = await createTestContext();
+    try {
+        const levels = ["keywords_only", "light_polish", "stretch_truth", "no_limits"];
+        for (const aggression of levels) {
+            const res = await req("/api/cv/generate-prompt", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    cv: sampleCV,
+                    advert: "Looking for Senior Deno & PostgreSQL Developer",
+                    aggression,
+                }),
+            });
+            assertEquals(res.status, 200);
+            const body = await res.json();
+            assertEquals(body.aggression, aggression);
+            assert(body.prompt.includes(aggression), `prompt should mention ${aggression}`);
+            assert(body.prompt.includes("Senior Deno & PostgreSQL Developer"), "prompt should include advert");
+            assert(body.prompt.includes("Acme Corp"), "prompt should include CV JSON");
+            assert(body.characterCount > 200, "characterCount should be positive");
+        }
+
+        // Missing advert -> 400
+        const missingAdvert = await req("/api/cv/generate-prompt", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cv: sampleCV, advert: "   " }),
+        });
+        assertEquals(missingAdvert.status, 400);
+
+        // Invalid aggression -> 400
+        const badAggression = await req("/api/cv/generate-prompt", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cv: sampleCV, advert: "Dev", aggression: "ultra_mega" }),
+        });
+        assertEquals(badAggression.status, 400);
+    } finally {
+        await cleanup();
+    }
+});

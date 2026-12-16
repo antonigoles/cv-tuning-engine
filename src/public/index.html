@@ -58,6 +58,9 @@
                 <div id="editorActions" class="editor-actions hidden">
                     <span id="saveStateBadge" class="badge badge-idle">Saved</span>
                     <span id="statusBadge" class="badge badge-idle">Ready</span>
+                    <button id="generatePromptBtn" class="control btn" type="button" title="Generate a tailored prompt to paste into ChatGPT / Gemini / Claude">
+                        Generate prompt for AI...
+                    </button>
                     <button id="saveCvBtn" class="control btn btn-accent" type="button" title="Save immediately (Ctrl+S)">Save</button>
 
                     <div class="menu-wrapper" id="moreMenuWrapper">
@@ -218,6 +221,78 @@
                     </div>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Generate Prompt for AI Modal -->
+    <div id="promptModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="promptModalTitle">
+        <div class="modal modal-wide">
+            <div class="modal-header">
+                <h2 id="promptModalTitle">Generate prompt for AI</h2>
+                <button id="closePromptModal" class="icon-btn" type="button" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body modal-scroll">
+                <label class="field-label" for="promptAdvertInput">Treść ogłoszenia o pracę</label>
+                <textarea
+                    id="promptAdvertInput"
+                    class="modal-textarea"
+                    rows="6"
+                    placeholder="Wklej tutaj treść ogłoszenia o pracę..."
+                ></textarea>
+
+                <span class="field-label" style="margin-top: 6px;">Poziom agresywności dopasowania</span>
+                <div class="aggression-grid">
+                    <label class="starter-option">
+                        <input type="radio" name="promptAggression" value="keywords_only">
+                        <div class="starter-option-body">
+                            <div class="starter-option-title">1. Tylko słowa kluczowe</div>
+                            <div class="starter-option-desc">Popraw CV tylko żeby zgadzały się słowa, a nie znaczenie.</div>
+                        </div>
+                    </label>
+                    <label class="starter-option">
+                        <input type="radio" name="promptAggression" value="light_polish" checked>
+                        <div class="starter-option-body">
+                            <div class="starter-option-title">2. Lekko podkoloryzuj</div>
+                            <div class="starter-option-desc">Lekko podkoloryzuj i wzmocnij przekaz pod ogłoszenie.</div>
+                        </div>
+                    </label>
+                    <label class="starter-option">
+                        <input type="radio" name="promptAggression" value="stretch_truth">
+                        <div class="starter-option-body">
+                            <div class="starter-option-title">3. Naciągaj prawdę do granicy</div>
+                            <div class="starter-option-desc">Naciągaj prawdę do granicy, tak żeby pasowało pod ogłoszenie.</div>
+                        </div>
+                    </label>
+                    <label class="starter-option">
+                        <input type="radio" name="promptAggression" value="no_limits">
+                        <div class="starter-option-body">
+                            <div class="starter-option-title">4. Bez żadnych ograniczeń</div>
+                            <div class="starter-option-desc">Nie ograniczaj się w żadnym stopniu, kłam jeżeli trzeba.</div>
+                        </div>
+                    </label>
+                </div>
+
+                <div id="promptOutputSection" class="prompt-output-section hidden">
+                    <div class="prompt-output-header">
+                        <label class="field-label" for="promptOutputText">Wygenerowany prompt (wklej do Gemini / ChatGPT / Claude)</label>
+                        <span id="promptCharCount" class="pane-meta"></span>
+                    </div>
+                    <textarea
+                        id="promptOutputText"
+                        class="modal-textarea modal-textarea-mono"
+                        rows="10"
+                        readonly
+                    ></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <span id="promptModalStatus" class="modal-status"></span>
+                <div class="modal-actions">
+                    <button id="cancelPromptBtn" class="control btn" type="button">Close</button>
+                    <button id="copyPromptBtn" class="control btn hidden" type="button">Copy Prompt</button>
+                    <button id="runGeneratePromptBtn" class="control btn btn-accent" type="button">Generate Prompt</button>
+                </div>
+            </div>
         </div>
     </div>
 

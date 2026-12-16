@@ -5,6 +5,7 @@ import CVFactory from "../CV/CVFactory.ts";
 import ImportService from "../CV/ImportService.ts";
 import ExportService from "../CV/ExportService.ts";
 import TuningService from "../Tuning/TuningService.ts";
+import PromptBuilderService, { isValidPromptAggression } from "../Tuning/PromptBuilderService.ts";
 import Advert from "../Tuning/Advert.ts";
 import LLMStructureFixerService from "../LLMCommunication/LLMStructureFixerService.ts";
 import Env from "../Core/Env.ts";
@@ -416,6 +417,32 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
         }
 
         ctx.response.body = result;
+    });
+
+    // Generate a ready-to-copy AI prompt for tailoring a CV to a job advert
+    router.post("/api/cv/generate-prompt", async (ctx) => {
+        const body = await readJsonBody(ctx);
+        const cvData = extractCVPayload(body);
+        CVFactory.fromJSON(cvData);
+
+        if (typeof body.advert !== "string" || !body.advert.trim()) {
+            throw new HttpError(400, "Field 'advert' must be a non-empty string.");
+        }
+
+        const aggression = body.aggression ?? "light_polish";
+        if (!isValidPromptAggression(aggression)) {
+            throw new HttpError(
+                400,
+                "Invalid 'aggression' level. Expected one of: keywords_only, light_polish, stretch_truth, no_limits.",
+            );
+        }
+
+        const prompt = PromptBuilderService.buildPrompt(cvData, body.advert, aggression);
+        ctx.response.body = {
+            prompt,
+            aggression,
+            characterCount: prompt.length,
+        };
     });
 
     // Repair broken JSON using LLMStructureFixerService

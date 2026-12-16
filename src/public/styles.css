@@ -807,6 +807,66 @@ body {
     border-radius: 10px;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+}
+
+.modal-wide {
+    width: min(700px, 94vw);
+}
+
+.modal-scroll {
+    overflow-y: auto;
+}
+
+.modal-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.45;
+    resize: vertical;
+    outline: none;
+}
+
+.modal-textarea:focus {
+    border-color: var(--accent);
+}
+
+.modal-textarea-mono {
+    font-family: var(--mono);
+    font-size: 12px;
+}
+
+.aggression-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.prompt-output-section {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.prompt-output-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+@media (max-width: 640px) {
+    .aggression-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .modal-header {
