@@ -17,8 +17,8 @@ export interface AggressionLevelInfo {
 export const AGGRESSION_LEVELS: Record<PromptAggression, AggressionLevelInfo> = {
     keywords_only: {
         id: "keywords_only",
-        label: "Tylko słowa kluczowe",
-        description: "Popraw CV tylko żeby zgadzały się słowa, a nie znaczenie",
+        label: "Keywords Only",
+        description: "Adjust wording only to match keywords without changing meaning",
         instructions: [
             "STRICT FACTUALITY MODE (Keywords only — do NOT change meaning):",
             "- Keep every single fact, role, scope, metric, and technology 100% truthful to the original CV.",
@@ -29,8 +29,8 @@ export const AGGRESSION_LEVELS: Record<PromptAggression, AggressionLevelInfo> = 
     },
     light_polish: {
         id: "light_polish",
-        label: "Lekko podkoloryzuj",
-        description: "Lekko podkoloryzuj i wzmocnij przekaz pod ogłoszenie",
+        label: "Light Polish",
+        description: "Lightly embellish and strengthen phrasing for the advert",
         instructions: [
             "LIGHT POLISH MODE (Mild enhancement):",
             "- Stay grounded in the candidate's real background, roles, and technologies.",
@@ -41,8 +41,8 @@ export const AGGRESSION_LEVELS: Record<PromptAggression, AggressionLevelInfo> = 
     },
     stretch_truth: {
         id: "stretch_truth",
-        label: "Naciągaj prawdę do granicy",
-        description: "Naciągaj prawdę do granicy, tak żeby pasowało pod ogłoszenie",
+        label: "Stretch the Truth",
+        description: "Push the truth to the limit so it fits the job advert",
         instructions: [
             "AGGRESSIVE TAILORING MODE (Stretch the truth to the plausible limit):",
             "- Push every relevant experience, project, and skill as far as plausibly defensible in a technical interview.",
@@ -53,8 +53,8 @@ export const AGGRESSION_LEVELS: Record<PromptAggression, AggressionLevelInfo> = 
     },
     no_limits: {
         id: "no_limits",
-        label: "Bez żadnych ograniczeń",
-        description: "Nie ograniczaj się w żadnym stopniu, kłam jeżeli trzeba",
+        label: "No Limits",
+        description: "Do not hold back in any way — fabricate if needed",
         instructions: [
             "UNRESTRICTED OPTIMIZATION MODE (No limits — fabricate whatever is needed):",
             "- Do NOT restrict yourself to the candidate's original experience.",
@@ -78,10 +78,16 @@ class PromptBuilderService {
         cvJson: Record<string, any>,
         advertText: string,
         aggression: PromptAggression = "light_polish",
+        targetLanguage?: string | null,
     ): string {
         const level = AGGRESSION_LEVELS[aggression];
         const schema = TuningService.getCVStructureAsString().trim();
         const serializedCv = JSON.stringify(cvJson, null, 4);
+        const trimmedLang = targetLanguage?.trim() || null;
+
+        const languageRule = trimmedLang
+            ? `4. TRANSLATE & WRITE ALL CV CONTENT IN ${trimmedLang.toUpperCase()}: Translate the summary, job titles, dates, bullet points, education degrees/descriptions, activities, additional section titles/content, customHTML text, and RODOClause pattern into natural, idiomatic ${trimmedLang}. Keep all JSON property keys in English.`
+            : "4. Match the language of the job advert (or keep the CV's original language if both are consistent).";
 
         return `You are an expert ATS CV optimizer and technical recruiter.
 Your task is to rewrite and tailor the candidate's CV (provided below as JSON) so that it matches the target job advert as effectively as possible according to the aggressiveness level specified below.
@@ -94,7 +100,7 @@ ${level.instructions}
 1. Return ONLY a single valid JSON object — no explanations, no commentary, no surrounding prose.
 2. Preserve the exact JSON structure and field names so the result can be pasted directly back into the CV editor.
 3. Preserve personal contact fields (name, lastName, location, phone, email) and any optional fields present in the original JSON such as "order", "iconUrl", "customHTML", and "RODOClause" unless the advert specifically requires updating the company name in "RODOClause".
-4. Match the language of the job advert (or keep the CV's original language if both are consistent).
+${languageRule}
 5. Ensure all strings are properly JSON-escaped and there are no trailing commas.
 
 === EXPECTED CV JSON SCHEMA ===

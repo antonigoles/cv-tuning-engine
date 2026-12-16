@@ -22,6 +22,7 @@ const promptModal = document.getElementById("promptModal");
 const closePromptModal = document.getElementById("closePromptModal");
 const cancelPromptBtn = document.getElementById("cancelPromptBtn");
 const promptAdvertInput = document.getElementById("promptAdvertInput");
+const promptLanguageSelect = document.getElementById("promptLanguageSelect");
 const promptOutputSection = document.getElementById("promptOutputSection");
 const promptOutputText = document.getElementById("promptOutputText");
 const promptCharCount = document.getElementById("promptCharCount");
@@ -331,12 +332,13 @@ runGeneratePromptBtn.addEventListener("click", async () => {
 
     const advert = promptAdvertInput.value.trim();
     if (!advert) {
-        promptModalStatus.textContent = "Wklej treść ogłoszenia o pracę.";
+        promptModalStatus.textContent = "Please paste the job advert text first.";
         promptAdvertInput.focus();
         return;
     }
 
     const selectedAggression = promptModal.querySelector('input[name="promptAggression"]:checked')?.value || "light_polish";
+    const targetLanguage = promptLanguageSelect.value || undefined;
 
     runGeneratePromptBtn.disabled = true;
     try {
@@ -346,7 +348,8 @@ runGeneratePromptBtn.addEventListener("click", async () => {
             body: JSON.stringify({
                 cv: parsedCv,
                 advert,
-                aggression: selectedAggression
+                aggression: selectedAggression,
+                targetLanguage
             })
         });
         const data = await res.json();

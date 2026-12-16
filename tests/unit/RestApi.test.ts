@@ -587,6 +587,7 @@ Deno.test("POST /api/cv/generate-prompt supports all 4 aggression levels and val
                     cv: sampleCV,
                     advert: "Looking for Senior Deno & PostgreSQL Developer",
                     aggression,
+                    targetLanguage: aggression === "light_polish" ? "German" : undefined,
                 }),
             });
             assertEquals(res.status, 200);
@@ -595,6 +596,10 @@ Deno.test("POST /api/cv/generate-prompt supports all 4 aggression levels and val
             assert(body.prompt.includes(aggression), `prompt should mention ${aggression}`);
             assert(body.prompt.includes("Senior Deno & PostgreSQL Developer"), "prompt should include advert");
             assert(body.prompt.includes("Acme Corp"), "prompt should include CV JSON");
+            if (aggression === "light_polish") {
+                assertEquals(body.targetLanguage, "German");
+                assert(body.prompt.includes("TRANSLATE & WRITE ALL CV CONTENT IN GERMAN"), "prompt should include translation instruction");
+            }
             assert(body.characterCount > 200, "characterCount should be positive");
         }
 

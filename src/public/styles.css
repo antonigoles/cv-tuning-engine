@@ -849,6 +849,101 @@ body {
     gap: 8px;
 }
 
+.language-select {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 13px;
+}
+
+/* Progressive aggression color scale: Green -> Amber -> Red -> Pitch Black */
+.aggression-card {
+    border-width: 1.5px;
+}
+
+.aggression-level-1 {
+    border-color: rgba(52, 211, 153, 0.35);
+    background: rgba(52, 211, 153, 0.05);
+}
+.aggression-level-1:hover {
+    border-color: rgba(52, 211, 153, 0.65);
+    background: rgba(52, 211, 153, 0.1);
+}
+.aggression-level-1:has(input:checked) {
+    border-color: #34d399;
+    background: rgba(52, 211, 153, 0.16);
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35);
+}
+.aggression-level-1 input[type="radio"] {
+    accent-color: #34d399;
+}
+.aggression-level-1 .starter-option-title {
+    color: #6ee7b7;
+}
+
+.aggression-level-2 {
+    border-color: rgba(251, 191, 36, 0.35);
+    background: rgba(251, 191, 36, 0.05);
+}
+.aggression-level-2:hover {
+    border-color: rgba(251, 191, 36, 0.65);
+    background: rgba(251, 191, 36, 0.1);
+}
+.aggression-level-2:has(input:checked) {
+    border-color: #fbbf24;
+    background: rgba(251, 191, 36, 0.16);
+    box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35);
+}
+.aggression-level-2 input[type="radio"] {
+    accent-color: #fbbf24;
+}
+.aggression-level-2 .starter-option-title {
+    color: #fcd34d;
+}
+
+.aggression-level-3 {
+    border-color: rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.06);
+}
+.aggression-level-3:hover {
+    border-color: rgba(239, 68, 68, 0.72);
+    background: rgba(239, 68, 68, 0.12);
+}
+.aggression-level-3:has(input:checked) {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.18);
+    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.4);
+}
+.aggression-level-3 input[type="radio"] {
+    accent-color: #ef4444;
+}
+.aggression-level-3 .starter-option-title {
+    color: #fca5a5;
+}
+
+.aggression-level-4 {
+    border-color: rgba(220, 38, 38, 0.55);
+    background: #060609;
+}
+.aggression-level-4:hover {
+    border-color: #dc2626;
+    background: #0b080c;
+}
+.aggression-level-4:has(input:checked) {
+    border-color: #dc2626;
+    background: #040406;
+    box-shadow: 0 0 0 1px #dc2626, 0 0 16px rgba(220, 38, 38, 0.28);
+}
+.aggression-level-4 input[type="radio"] {
+    accent-color: #dc2626;
+}
+.aggression-level-4 .starter-option-title {
+    color: #f87171;
+}
+.aggression-level-4 .starter-option-desc {
+    color: #9ca3af;
+}
+
 .prompt-output-section {
     margin-top: 8px;
     display: flex;

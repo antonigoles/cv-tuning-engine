@@ -437,10 +437,20 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
             );
         }
 
-        const prompt = PromptBuilderService.buildPrompt(cvData, body.advert, aggression);
+        const targetLanguage = typeof body.targetLanguage === "string" && body.targetLanguage.trim()
+            ? body.targetLanguage.trim()
+            : null;
+
+        const prompt = PromptBuilderService.buildPrompt(
+            cvData,
+            body.advert,
+            aggression,
+            targetLanguage,
+        );
         ctx.response.body = {
             prompt,
             aggression,
+            targetLanguage,
             characterCount: prompt.length,
         };
     });

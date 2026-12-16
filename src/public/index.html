@@ -232,49 +232,69 @@
                 <button id="closePromptModal" class="icon-btn" type="button" aria-label="Close">&times;</button>
             </div>
             <div class="modal-body modal-scroll">
-                <label class="field-label" for="promptAdvertInput">Treść ogłoszenia o pracę</label>
+                <label class="field-label" for="promptAdvertInput">Job advert text</label>
                 <textarea
                     id="promptAdvertInput"
                     class="modal-textarea"
                     rows="6"
-                    placeholder="Wklej tutaj treść ogłoszenia o pracę..."
+                    placeholder="Paste the job description here..."
                 ></textarea>
 
-                <span class="field-label" style="margin-top: 6px;">Poziom agresywności dopasowania</span>
+                <label class="field-label" for="promptLanguageSelect" style="margin-top: 6px;">Translate to language...</label>
+                <select id="promptLanguageSelect" class="control select language-select">
+                    <option value="">🌐 Keep original / Match job advert</option>
+                    <option value="English">🇬🇧 English</option>
+                    <option value="Polish">🇵🇱 Polish</option>
+                    <option value="German">🇩🇪 German</option>
+                    <option value="French">🇫🇷 French</option>
+                    <option value="Spanish">🇪🇸 Spanish</option>
+                    <option value="Italian">🇮🇹 Italian</option>
+                    <option value="Dutch">🇳🇱 Dutch</option>
+                    <option value="Portuguese">🇵🇹 Portuguese</option>
+                    <option value="Swedish">🇸🇪 Swedish</option>
+                    <option value="Norwegian">🇳🇴 Norwegian</option>
+                    <option value="Czech">🇨🇿 Czech</option>
+                    <option value="Ukrainian">🇺🇦 Ukrainian</option>
+                    <option value="Japanese">🇯🇵 Japanese</option>
+                    <option value="Korean">🇰🇷 Korean</option>
+                    <option value="Chinese (Simplified)">🇨🇳 Chinese (Simplified)</option>
+                </select>
+
+                <span class="field-label" style="margin-top: 6px;">Tailoring aggressiveness</span>
                 <div class="aggression-grid">
-                    <label class="starter-option">
+                    <label class="starter-option aggression-card aggression-level-1">
                         <input type="radio" name="promptAggression" value="keywords_only">
                         <div class="starter-option-body">
-                            <div class="starter-option-title">1. Tylko słowa kluczowe</div>
-                            <div class="starter-option-desc">Popraw CV tylko żeby zgadzały się słowa, a nie znaczenie.</div>
+                            <div class="starter-option-title">1. Keywords Only</div>
+                            <div class="starter-option-desc">Adjust wording only to match keywords, without changing meaning.</div>
                         </div>
                     </label>
-                    <label class="starter-option">
+                    <label class="starter-option aggression-card aggression-level-2">
                         <input type="radio" name="promptAggression" value="light_polish" checked>
                         <div class="starter-option-body">
-                            <div class="starter-option-title">2. Lekko podkoloryzuj</div>
-                            <div class="starter-option-desc">Lekko podkoloryzuj i wzmocnij przekaz pod ogłoszenie.</div>
+                            <div class="starter-option-title">2. Light Polish</div>
+                            <div class="starter-option-desc">Lightly embellish and strengthen phrasing for the advert.</div>
                         </div>
                     </label>
-                    <label class="starter-option">
+                    <label class="starter-option aggression-card aggression-level-3">
                         <input type="radio" name="promptAggression" value="stretch_truth">
                         <div class="starter-option-body">
-                            <div class="starter-option-title">3. Naciągaj prawdę do granicy</div>
-                            <div class="starter-option-desc">Naciągaj prawdę do granicy, tak żeby pasowało pod ogłoszenie.</div>
+                            <div class="starter-option-title">3. Stretch the Truth</div>
+                            <div class="starter-option-desc">Push the truth to the limit so it fits the job advert.</div>
                         </div>
                     </label>
-                    <label class="starter-option">
+                    <label class="starter-option aggression-card aggression-level-4">
                         <input type="radio" name="promptAggression" value="no_limits">
                         <div class="starter-option-body">
-                            <div class="starter-option-title">4. Bez żadnych ograniczeń</div>
-                            <div class="starter-option-desc">Nie ograniczaj się w żadnym stopniu, kłam jeżeli trzeba.</div>
+                            <div class="starter-option-title">4. No Limits</div>
+                            <div class="starter-option-desc">Do not hold back in any way — fabricate if needed.</div>
                         </div>
                     </label>
                 </div>
 
                 <div id="promptOutputSection" class="prompt-output-section hidden">
                     <div class="prompt-output-header">
-                        <label class="field-label" for="promptOutputText">Wygenerowany prompt (wklej do Gemini / ChatGPT / Claude)</label>
+                        <label class="field-label" for="promptOutputText">Generated prompt (paste into Gemini / ChatGPT / Claude)</label>
                         <span id="promptCharCount" class="pane-meta"></span>
                     </div>
                     <textarea
