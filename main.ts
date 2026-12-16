@@ -16,13 +16,21 @@ const flags = parseArgs(Deno.args, {
         "tune-json",
         "with-advert",
         "out",
-        "server"
+        "port",
+    ],
+    boolean: [
+        "server",
     ],
 });
 
 if (flags["server"]) {
-    const server = Server.create();
+    const port = flags["port"] ? Number(flags["port"]) : undefined;
+    if (port !== undefined && (!Number.isInteger(port) || port <= 0)) {
+        IncorrectUsage("--port must be a valid positive integer");
+    }
+    const server = Server.create(port);
     await server.listen();
+    Deno.exit();
 }
 
 if (flags["html-from-json"]) {
@@ -53,7 +61,11 @@ if (flags["tune-json"]) {
     Deno.exit();
 }
 
-console.log('Correct usage: ${executable} ${flags}')
+console.log('Correct usage: deno run --allow-all main.ts <flags>')
 console.log("Available flags:")
+console.log("--server                           - start the REST API server (default port 8080)")
+console.log("--port=<number>                    - port for --server (overrides PORT env var)")
 console.log("--out=<path>                       - used for commands that create some output file")
-console.log("--html-from-json=<path_to_json>    - convert compatible JSON to a HTML CV (required --out flag)")
+console.log("--html-from-json=<path_to_json>    - convert compatible JSON to a HTML CV (requires --out flag)")
+console.log("--tune-json=<path_to_json>         - tune a CV JSON using LLM (requires --out directory)")
+console.log("--with-advert=<path_to_advert>     - optional job advert file used with --tune-json")
