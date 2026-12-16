@@ -109,6 +109,67 @@ body {
     border-color: var(--accent-hover);
 }
 
+.btn-danger {
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+}
+
+.btn-danger:hover {
+    background: rgba(248, 113, 113, 0.16);
+    border-color: var(--err);
+}
+
+.db-bar {
+    height: 42px;
+    padding: 0 14px;
+    background: #131620;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    overflow-x: auto;
+}
+
+.db-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.db-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.db-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    flex-shrink: 0;
+}
+
+.text-input {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    outline: none;
+}
+
+.text-input:focus {
+    border-color: var(--accent);
+}
+
 .select {
     padding-right: 24px;
 }

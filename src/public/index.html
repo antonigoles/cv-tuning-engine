@@ -34,6 +34,28 @@
         </div>
     </header>
 
+    <div id="dbBar" class="db-bar hidden">
+        <div class="db-group">
+            <span class="db-label">User</span>
+            <select id="userSelect" class="control select" title="Select user">
+                <option value="">Select user...</option>
+            </select>
+            <button id="newUserBtn" class="control btn" title="Create new user">+ User</button>
+        </div>
+
+        <div class="db-divider"></div>
+
+        <div class="db-group">
+            <span class="db-label">Saved CVs</span>
+            <select id="userCvSelect" class="control select" title="Select user CV" disabled>
+                <option value="">No CV selected</option>
+            </select>
+            <button id="newCvBtn" class="control btn" title="Save current JSON as a new CV for user" disabled>+ New CV</button>
+            <button id="saveCvBtn" class="control btn btn-accent" title="Save changes to selected CV in DB" disabled>Save CV</button>
+            <button id="deleteCvBtn" class="control btn btn-danger" title="Delete selected CV" disabled>Delete</button>
+        </div>
+    </div>
+
     <main class="workspace" id="workspace">
         <section class="pane pane-editor" id="editorPane">
             <div class="pane-header">
@@ -98,6 +120,30 @@
                 <div class="modal-actions">
                     <button id="cancelTuneBtn" class="control btn">Cancel</button>
                     <button id="runTuneBtn" class="control btn btn-accent">Run Tuning</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- New User Modal -->
+    <div id="userModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="userModalTitle">Create User</h2>
+                <button id="closeUserModal" class="icon-btn" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <label class="field-label" for="newUserName">Name</label>
+                <input id="newUserName" class="text-input" type="text" placeholder="e.g. Jan Kowalski">
+
+                <label class="field-label" for="newUserEmail">Email</label>
+                <input id="newUserEmail" class="text-input" type="email" placeholder="e.g. jan@example.com">
+            </div>
+            <div class="modal-footer">
+                <span id="userModalStatus" class="tune-status"></span>
+                <div class="modal-actions">
+                    <button id="cancelUserBtn" class="control btn">Cancel</button>
+                    <button id="createUserSubmitBtn" class="control btn btn-accent">Create</button>
                 </div>
             </div>
         </div>
