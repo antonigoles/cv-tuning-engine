@@ -34,7 +34,20 @@ class Env {
     }
 
     public static getAuthSecret(): string {
-        return Deno.env.get('BETTER_AUTH_SECRET') ?? 'dev-only-change-me-in-production-32-chars-min';
+        const secret = Deno.env.get('BETTER_AUTH_SECRET')?.trim();
+        const isProd = Deno.env.get('NODE_ENV') === 'production';
+        const isWeak = !secret || secret.length < 32 || secret.startsWith('change-this-secret');
+        if (isProd && isWeak) {
+            throw new Error(
+                'BETTER_AUTH_SECRET must be set to a strong random string (32+ chars) in production.',
+            );
+        }
+        if (isWeak) {
+            console.warn(
+                '[Security Warning] Using weak or default BETTER_AUTH_SECRET. Set a strong 32+ char secret in .env before deploying.',
+            );
+        }
+        return secret || 'dev-only-change-me-in-production-32-chars-min';
     }
 
     public static getAuthBaseURL(): string {

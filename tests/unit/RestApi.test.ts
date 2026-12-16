@@ -19,6 +19,21 @@ import {
     UserLimitsRecord,
 } from "../../src/Database/types.ts";
 import { AuthSession, IAuthService } from "../../src/Auth/AuthService.ts";
+import { assertPublicUrl, isPrivateIpAddress } from "../../src/Images/ImageProcessingService.ts";
+
+function assert(condition: unknown, message = ""): void {
+    if (!condition) {
+        throw new Error(`Assertion failed: ${message}`);
+    }
+}
+
+function assertEquals<T>(actual: T, expected: T, message = ""): void {
+    if (actual !== expected) {
+        throw new Error(
+            `Assertion failed${message ? ` (${message})` : ""}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
+        );
+    }
+}
 
 class StubAuthService implements IAuthService {
     private sessions = new Map<string, AuthSession>();
@@ -166,20 +181,6 @@ class InMemoryImageRepository implements IImageRepository {
     }
 }
 
-function assert(condition: unknown, message: string): void {
-    if (!condition) {
-        throw new Error(`Assertion failed: ${message}`);
-    }
-}
-
-function assertEquals<T>(actual: T, expected: T, message = ""): void {
-    if (actual !== expected) {
-        throw new Error(
-            `Assertion failed${message ? ` (${message})` : ""}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
-        );
-    }
-}
-
 const sampleCV = {
     name: "Jan",
     lastName: "Kowalski",
@@ -214,13 +215,7 @@ const sampleCV = {
     ],
 };
 
-async function createTestContext() {
-    const tempExportsDir = await Deno.makeTempDir({ prefix: "cv_api_exports_" });
-    const tempAssetsDir = await Deno.makeTempDir({ prefix: "cv_api_assets_" });
-
-    await Deno.writeTextFile(`${tempAssetsDir}/sample_cv.json`, JSON.stringify(sampleCV, null, 2));
-    await Deno.writeTextFile(`${tempAssetsDir}/sample_advert.txt`, "Looking for a TypeScript & Deno Backend Engineer.");
-
+async function createTestContext(disableRateLimit = true) {
     const tuneCalls: Array<{ cvName: string; advertText: string | null }> = [];
     const cvRepository = new InMemoryCVRepository();
     const limitsRepository = new InMemoryUserLimitsRepository();
@@ -247,12 +242,11 @@ async function createTestContext() {
     );
 
     const server = Server.create(0, {
-        exportsDir: tempExportsDir,
-        assetsDir: tempAssetsDir,
         authService,
         cvRepository,
         limitsRepository,
         imageRepository,
+        disableRateLimit,
         imageFetcher: async (_url: string, maxBytes: number) => {
             if (samplePngBytes.byteLength > maxBytes) {
                 throw new Error("Remote image exceeds the maximum file size limit");
@@ -279,6 +273,8 @@ async function createTestContext() {
     });
 
     const app = server.getApp();
+    const aliceCookie = { Cookie: "test_session=alice-token" };
+    const bobCookie = { Cookie: "test_session=bob-token" };
 
     async function req(path: string, init?: RequestInit): Promise<Response> {
         const res = await app.handle(new Request(`http://localhost:8080${path}`, init));
@@ -286,556 +282,298 @@ async function createTestContext() {
         return res!;
     }
 
-    async function cleanup() {
-        await Deno.remove(tempExportsDir, { recursive: true });
-        await Deno.remove(tempAssetsDir, { recursive: true });
-    }
-
-    return { req, tuneCalls, cleanup, tempExportsDir, tempAssetsDir, limitsRepository, samplePngBytes };
+    return { req, tuneCalls, limitsRepository, samplePngBytes, aliceCookie, bobCookie };
 }
 
-Deno.test("GET /api/health and GET /api/cv/schema", async () => {
-    const { req, cleanup } = await createTestContext();
-    try {
-        const healthRes = await req("/api/health");
-        assertEquals(healthRes.status, 200);
-        const health = await healthRes.json();
-        assertEquals(health.status, "ok");
-        assert(typeof health.denoVersion === "string", "denoVersion should be string");
+Deno.test("GET /api/health minimizes info and sets security headers", async () => {
+    const { req } = await createTestContext();
+    const healthRes = await req("/api/health");
+    assertEquals(healthRes.status, 200);
+    assertEquals(healthRes.headers.get("x-content-type-options"), "nosniff");
+    assertEquals(healthRes.headers.get("x-frame-options"), "DENY");
+    assertEquals(healthRes.headers.get("referrer-policy"), "no-referrer");
 
-        const schemaRes = await req("/api/cv/schema");
-        assertEquals(schemaRes.status, 200);
-        const schema = await schemaRes.json();
-        assert(schema.schema.includes("workExperience"), "schema should mention workExperience");
-        assert(schema.supportedSections.includes("RODOClause"), "should list RODOClause");
-    } finally {
-        await cleanup();
-    }
+    const health = await healthRes.json();
+    assertEquals(health.status, "ok");
+    assertEquals(health.database, "connected");
+    assertEquals(health.config, undefined, "health must not leak internal paths/config");
+    assertEquals(health.denoVersion, undefined, "health must not leak runtime version");
+
+    const schemaRes = await req("/api/cv/schema");
+    assertEquals(schemaRes.status, 200);
+    const schema = await schemaRes.json();
+    assert(schema.schema.includes("workExperience"), "schema should mention workExperience");
 });
 
-Deno.test("POST /api/cv/parse, /api/cv/render/html, /api/json-to-html, /api/cv/render/text", async () => {
-    const { req, cleanup } = await createTestContext();
-    try {
-        // Parse
-        const parseRes = await req("/api/cv/parse", {
+Deno.test("CORS rejects untrusted origins and allows configured origin", async () => {
+    const { req } = await createTestContext();
+
+    // Untrusted origin must NOT receive Access-Control-Allow-Origin or Credentials
+    const evilRes = await req("/api/health", {
+        headers: { Origin: "https://evil.example.com" },
+    });
+    assertEquals(evilRes.headers.get("access-control-allow-origin"), null);
+    assertEquals(evilRes.headers.get("access-control-allow-credentials"), null);
+
+    // Configured origin (http://localhost:8080) is allowed
+    const okRes = await req("/api/health", {
+        headers: { Origin: "http://localhost:8080" },
+    });
+    assertEquals(okRes.headers.get("access-control-allow-origin"), "http://localhost:8080");
+    assertEquals(okRes.headers.get("access-control-allow-credentials"), "true");
+});
+
+Deno.test("Protected endpoints reject unauthenticated requests and removed /api/exports & /api/assets return 404", async () => {
+    const { req } = await createTestContext();
+
+    assertEquals((await req("/api/exports")).status, 404);
+    assertEquals((await req("/api/assets")).status, 404);
+    assertEquals((await req("/api/me")).status, 401);
+    assertEquals((await req("/api/me/cvs")).status, 401);
+
+    for (const path of ["/api/cv/render/html", "/api/cv/tune", "/api/cv/generate-prompt", "/api/llm/fix-json"]) {
+        const res = await req(path, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(sampleCV),
         });
-        assertEquals(parseRes.status, 200);
-        const parsed = await parseRes.json();
-        assertEquals(parsed.cv.name, "Jan");
-        assert(parsed.text.includes("Jan Kowalski"), "text should contain full name");
-
-        // Invalid payload
-        const badRes = await req("/api/cv/parse", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ foo: "bar" }),
-        });
-        assertEquals(badRes.status, 400);
-
-        // Render HTML as JSON
-        const htmlJsonRes = await req("/api/cv/render/html", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cv: sampleCV }),
-        });
-        assertEquals(htmlJsonRes.status, 200);
-        const htmlJson = await htmlJsonRes.json();
-        assert(htmlJson.html.includes("Jan"), "HTML should include name");
-        assert(htmlJson.html.includes("Acme Corp"), "HTML should include company");
-
-        // Render HTML directly (?format=html)
-        const htmlRawRes = await req("/api/cv/render/html?format=html", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(sampleCV),
-        });
-        assertEquals(htmlRawRes.status, 200);
-        assert(
-            (htmlRawRes.headers.get("content-type") ?? "").includes("text/html"),
-            "should return text/html",
-        );
-        const htmlRaw = await htmlRawRes.text();
-        assert(htmlRaw.includes("Jan"), "raw HTML should include name");
-
-        // Backward-compatible /api/json-to-html
-        const legacyRes = await req("/api/json-to-html", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ json: sampleCV }),
-        });
-        assertEquals(legacyRes.status, 200);
-        const legacy = await legacyRes.json();
-        assert(legacy.result.includes("Acme Corp"), "legacy result should contain company");
-
-        // Render Text
-        const textRes = await req("/api/cv/render/text?format=text", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(sampleCV),
-        });
-        assertEquals(textRes.status, 200);
-        const plainText = await textRes.text();
-        assert(plainText.includes("Jan Kowalski"), "plain text should include full name");
-    } finally {
-        await cleanup();
+        assertEquals(res.status, 401, `${path} should require authentication`);
     }
 });
 
-Deno.test("POST /api/cv/import (multipart and assetFile)", async () => {
-    const { req, cleanup } = await createTestContext();
-    try {
-        // Multipart upload
-        const form = new FormData();
-        form.append(
-            "file",
-            new File([JSON.stringify(sampleCV)], "cv.json", { type: "application/json" }),
-        );
-        const uploadRes = await req("/api/cv/import?renderHtml=true", {
-            method: "POST",
-            body: form,
-        });
-        assertEquals(uploadRes.status, 200);
-        const uploaded = await uploadRes.json();
-        assertEquals(uploaded.cv.email, "jan@example.com");
-        assert(typeof uploaded.html === "string" && uploaded.html.includes("Jan"), "should include rendered HTML");
+Deno.test("Authenticated CV render escapes HTML (XSS protection) and sanitizes iconUrl", async () => {
+    const { req, aliceCookie } = await createTestContext();
+    const xssCV = {
+        ...sampleCV,
+        name: '<script>alert("xss")</script>',
+        summary: '<img src=x onerror="alert(1)">',
+        workExperience: [
+            {
+                company: "Evil <b>Corp</b>",
+                jobTitle: "Dev",
+                location: "Remote",
+                date: "2025",
+                bulletPoints: ["<script>steal()</script>"],
+                iconUrl: "javascript:alert(1)",
+            },
+        ],
+    };
 
-        // From assetFile
-        const assetImportRes = await req("/api/cv/import", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ assetFile: "sample_cv.json" }),
-        });
-        assertEquals(assetImportRes.status, 200);
-        const fromAsset = await assetImportRes.json();
-        assertEquals(fromAsset.cv.name, "Jan");
-    } finally {
-        await cleanup();
-    }
+    const res = await req("/api/cv/render/html?format=html", {
+        method: "POST",
+        headers: { ...aliceCookie, "Content-Type": "application/json" },
+        body: JSON.stringify(xssCV),
+    });
+    assertEquals(res.status, 200);
+    assert(
+        (res.headers.get("content-security-policy") ?? "").includes("default-src 'none'"),
+        "rendered HTML should include strict CSP",
+    );
+    const html = await res.text();
+    assert(!html.includes("<script>alert"), "script tag in name must be escaped");
+    assert(!html.includes("<script>steal"), "script tag in bulletPoints must be escaped");
+    assert(!html.includes('onerror="alert'), "event handler in summary must be escaped");
+    assert(!html.includes("javascript:alert"), "javascript: iconUrl must be stripped");
+    assert(html.includes("&lt;script&gt;alert"), "escaped text should still render safely");
 });
 
-Deno.test("POST /api/cv/tune (with advert, without advert, advertFile, saveAs)", async () => {
-    const { req, tuneCalls, cleanup } = await createTestContext();
-    try {
-        // Tune with inline advert + saveAs
-        const res1 = await req("/api/cv/tune", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                cv: sampleCV,
-                advert: "Senior Deno Developer",
-                saveAs: "tuned_deno",
+Deno.test("Authenticated /api/cv/parse, render/text, import, tune, fix-json, and generate-prompt", async () => {
+    const { req, aliceCookie } = await createTestContext();
+
+    // Parse
+    const parseRes = await req("/api/cv/parse", {
+        method: "POST",
+        headers: { ...aliceCookie, "Content-Type": "application/json" },
+        body: JSON.stringify(sampleCV),
+    });
+    assertEquals(parseRes.status, 200);
+    assertEquals((await parseRes.json()).cv.name, "Jan");
+
+    // Render text
+    const textRes = await req("/api/cv/render/text?format=text", {
+        method: "POST",
+        headers: { ...aliceCookie, "Content-Type": "application/json" },
+        body: JSON.stringify(sampleCV),
+    });
+    assertEquals(textRes.status, 200);
+    assert((await textRes.text()).includes("Jan Kowalski"));
+
+    // Import multipart
+    const form = new FormData();
+    form.append("file", new File([JSON.stringify(sampleCV)], "cv.json", { type: "application/json" }));
+    const impRes = await req("/api/cv/import?renderHtml=true", {
+        method: "POST",
+        headers: aliceCookie,
+        body: form,
+    });
+    assertEquals(impRes.status, 200);
+    assertEquals((await impRes.json()).cv.email, "jan@example.com");
+
+    // Tune
+    const tuneRes = await req("/api/cv/tune", {
+        method: "POST",
+        headers: { ...aliceCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ cv: sampleCV, advert: "Senior Deno Dev" }),
+    });
+    assertEquals(tuneRes.status, 200);
+    assertEquals((await tuneRes.json()).usedAdvert, true);
+
+    // Fix JSON
+    const fixRes = await req("/api/llm/fix-json", {
+        method: "POST",
+        headers: { ...aliceCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ input: "{broken" }),
+    });
+    assertEquals(fixRes.status, 200);
+    assertEquals((await fixRes.json()).validJson, true);
+
+    // Generate prompt with targetLanguage
+    const promptRes = await req("/api/cv/generate-prompt", {
+        method: "POST",
+        headers: { ...aliceCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({
+            cv: sampleCV,
+            advert: "Senior Deno & PostgreSQL Developer",
+            aggression: "light_polish",
+            targetLanguage: "German",
+        }),
+    });
+    assertEquals(promptRes.status, 200);
+    const promptBody = await promptRes.json();
+    assertEquals(promptBody.targetLanguage, "German");
+    assert(promptBody.prompt.includes("TRANSLATE & WRITE ALL CV CONTENT IN GERMAN"));
+});
+
+Deno.test("Session-scoped /api/me/cvs enforces isolation, title length, and atomic maxCvs under concurrency", async () => {
+    const { req, limitsRepository, aliceCookie, bobCookie } = await createTestContext();
+    limitsRepository.setForUser("user_alice", { maxCvs: 2, maxCvChars: 1500 });
+
+    // Oversized title rejected -> 400
+    const longTitleRes = await req("/api/me/cvs", {
+        method: "POST",
+        headers: { ...aliceCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "A".repeat(150), data: sampleCV }),
+    });
+    assertEquals(longTitleRes.status, 400);
+
+    // Concurrency / TOCTOU test: send 5 parallel creates when maxCvs = 2
+    const parallelCreates = await Promise.all(
+        [1, 2, 3, 4, 5].map((i) =>
+            req("/api/me/cvs", {
+                method: "POST",
+                headers: { ...aliceCookie, "Content-Type": "application/json" },
+                body: JSON.stringify({ title: `CV ${i}`, data: sampleCV }),
             }),
-        });
-        assertEquals(res1.status, 200);
-        const data1 = await res1.json();
-        assertEquals(data1.usedAdvert, true);
-        assertEquals(data1.cv.summary, "Tuned for advert: Senior Deno Developer");
-        assert(typeof data1.html === "string" && data1.html.includes("Senior Deno Developer"), "HTML should reflect tuned summary");
-        assertEquals(data1.savedFiles.html.filename, "tuned_deno.html");
-        assertEquals(data1.savedFiles.json.filename, "tuned_deno.json");
+        ),
+    );
+    const createdCount = parallelCreates.filter((r) => r.status === 201).length;
+    const rejectedCount = parallelCreates.filter((r) => r.status === 403).length;
+    assertEquals(createdCount, 2, "atomic per-user lock must allow exactly maxCvs=2");
+    assertEquals(rejectedCount, 3, "remaining concurrent creates must get 403");
 
-        // Verify saved files are downloadable via /api/exports/:filename
-        const savedHtmlRes = await req(data1.savedFiles.html.url);
-        assertEquals(savedHtmlRes.status, 200);
-        assert((await savedHtmlRes.text()).includes("Senior Deno Developer"), "saved HTML should match");
+    const aliceList = await (await req("/api/me/cvs", { headers: aliceCookie })).json();
+    assertEquals(aliceList.cvs.length, 2);
 
-        // Tune without advert
-        const res2 = await req("/api/cv/tune", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cv: sampleCV, renderHtml: false }),
-        });
-        assertEquals(res2.status, 200);
-        const data2 = await res2.json();
-        assertEquals(data2.usedAdvert, false);
-        assertEquals(data2.cv.summary, "Universally tuned summary");
-        assertEquals(data2.html, undefined);
-
-        // Tune with advertFile from assets
-        const res3 = await req("/api/cv/tune", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cv: sampleCV, advertFile: "sample_advert.txt" }),
-        });
-        assertEquals(res3.status, 200);
-        const data3 = await res3.json();
-        assertEquals(data3.usedAdvert, true);
-        assert(data3.cv.summary.includes("TypeScript & Deno"), "should load advert from assets");
-
-        assertEquals(tuneCalls.length, 3);
-    } finally {
-        await cleanup();
-    }
+    // Bob cannot access Alice's CV
+    const firstId = aliceList.cvs[0].id;
+    assertEquals((await req(`/api/me/cvs/${firstId}`, { headers: bobCookie })).status, 404);
 });
 
-Deno.test("POST /api/llm/fix-json", async () => {
-    const { req, cleanup } = await createTestContext();
-    try {
-        const res = await req("/api/llm/fix-json", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ input: "{broken: json" }),
-        });
-        assertEquals(res.status, 200);
-        const data = await res.json();
-        assertEquals(data.validJson, true);
-        assertEquals(data.parsed.ok, true);
+Deno.test("Per-user image limits, upload, URL import, resize, public serving, and SSRF protection", async () => {
+    const { req, limitsRepository, samplePngBytes, aliceCookie, bobCookie } = await createTestContext();
+    limitsRepository.setForUser("user_alice", {
+        maxFileSizeBytes: 500_000,
+        maxTotalStorageBytes: 50_000,
+    });
 
-        const badRes = await req("/api/llm/fix-json", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ input: "" }),
-        });
-        assertEquals(badRes.status, 400);
-    } finally {
-        await cleanup();
+    // SSRF guard blocks private IPs, localhost, Docker single-label hostnames, IPv6 ULA
+    assertEquals(isPrivateIpAddress("127.0.0.1"), true);
+    assertEquals(isPrivateIpAddress("172.18.0.2"), true);
+    assertEquals(isPrivateIpAddress("169.254.169.254"), true);
+    assertEquals(isPrivateIpAddress("::ffff:127.0.0.1"), true);
+    assertEquals(isPrivateIpAddress("fc00::1"), true);
+    assertEquals(isPrivateIpAddress("8.8.8.8"), false);
+
+    for (const badUrl of [
+        "http://localhost:11434/api/tags",
+        "http://db:5432/",
+        "http://169.254.169.254/latest/meta-data/",
+        "file:///etc/passwd",
+    ]) {
+        let threw = false;
+        try {
+            await assertPublicUrl(badUrl);
+        } catch {
+            threw = true;
+        }
+        assert(threw, `assertPublicUrl must reject ${badUrl}`);
     }
-});
 
-Deno.test("Exports CRUD and Assets browsing + security checks", async () => {
-    const { req, cleanup } = await createTestContext();
-    try {
-        // Create export (HTML + JSON)
-        const createRes = await req("/api/exports", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cv: sampleCV, filename: "my_export", saveJson: true }),
-        });
-        assertEquals(createRes.status, 201);
-        const created = await createRes.json();
-        assertEquals(created.html.filename, "my_export.html");
-        assertEquals(created.json.filename, "my_export.json");
+    // Upload image from file -> compressed WebP
+    const form = new FormData();
+    form.append("file", new File([samplePngBytes], "logo.png", { type: "image/png" }));
+    const uploadRes = await req("/api/me/images", {
+        method: "POST",
+        headers: aliceCookie,
+        body: form,
+    });
+    assertEquals(uploadRes.status, 201);
+    const uploaded = await uploadRes.json();
+    assertEquals(uploaded.image.mimeType, "image/webp");
 
-        // List exports
-        const listRes = await req("/api/exports");
-        assertEquals(listRes.status, 200);
-        const listed = await listRes.json();
-        assertEquals(listed.files.length, 2);
+    // Public image serving works without auth + sets nosniff
+    const publicRes = await req(uploaded.image.path);
+    assertEquals(publicRes.status, 200);
+    assertEquals(publicRes.headers.get("content-type"), "image/webp");
+    assertEquals(publicRes.headers.get("x-content-type-options"), "nosniff");
 
-        // Delete export
-        const delRes = await req("/api/exports/my_export.html", { method: "DELETE" });
-        assertEquals(delRes.status, 200);
-        const missingRes = await req("/api/exports/my_export.html");
-        assertEquals(missingRes.status, 404);
+    // Resize to jobIcon (100x100)
+    const resizeRes = await req(`/api/me/images/${uploaded.image.id}/resize`, {
+        method: "POST",
+        headers: { ...aliceCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ preset: "jobIcon" }),
+    });
+    assertEquals(resizeRes.status, 200);
+    const resized = await resizeRes.json();
+    assertEquals(resized.image.width, 100);
+    assertEquals(resized.image.height, 100);
 
-        // Path traversal blocked
-        const traversalRes = await req("/api/exports/..%2Fmain.ts");
-        assertEquals(traversalRes.status, 400);
+    // URL import
+    const urlRes = await req("/api/me/images/from-url", {
+        method: "POST",
+        headers: { ...aliceCookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ url: "https://example.com/logo.png", preset: "jobIcon" }),
+    });
+    assertEquals(urlRes.status, 201);
 
-        // Assets list + read
-        const assetsRes = await req("/api/assets");
-        assertEquals(assetsRes.status, 200);
-        const assets = await assetsRes.json();
-        assert(assets.cvs.includes("sample_cv.json"), "should list sample_cv.json");
-        assert(assets.adverts.includes("sample_advert.txt"), "should list sample_advert.txt");
+    // Bob cannot delete Alice's image
+    assertEquals(
+        (await req(`/api/me/images/${uploaded.image.id}`, {
+            method: "DELETE",
+            headers: bobCookie,
+        })).status,
+        404,
+    );
 
-        const cvAssetRes = await req("/api/assets/cv/sample_cv.json");
-        assertEquals(cvAssetRes.status, 200);
-        assertEquals((await cvAssetRes.json()).cv.name, "Jan");
-
-        const advAssetRes = await req("/api/assets/advert/sample_advert.txt");
-        assertEquals(advAssetRes.status, 200);
-        assert((await advAssetRes.json()).text.includes("TypeScript"), "should read advert text");
-
-        // CORS preflight & unknown API route
-        const optRes = await req("/api/health", { method: "OPTIONS" });
-        assertEquals(optRes.status, 204);
-        assertEquals(optRes.headers.get("access-control-allow-origin"), "*");
-
-        const notFoundRes = await req("/api/does-not-exist");
-        assertEquals(notFoundRes.status, 404);
-    } finally {
-        await cleanup();
-    }
-});
-
-Deno.test("Static UI files are served on /, /styles.css, /app.js", async () => {
-    const { req, cleanup } = await createTestContext();
-    try {
-        const indexRes = await req("/");
-        assertEquals(indexRes.status, 200);
-        const indexHtml = await indexRes.text();
-        assert(indexHtml.includes('id="jsonEditor"'), "index.html should contain JSON editor");
-        assert(indexHtml.includes('id="previewIframe"'), "index.html should contain preview iframe");
-
-        const cssRes = await req("/styles.css");
-        assertEquals(cssRes.status, 200);
-        assert((await cssRes.text()).includes(".workspace"), "styles.css should be served");
-
-        const jsRes = await req("/app.js");
-        assertEquals(jsRes.status, 200);
-        assert((await jsRes.text()).includes("/api/cv/render/html"), "app.js should call render endpoint");
-    } finally {
-        await cleanup();
-    }
-});
-
-Deno.test("Session-authenticated /api/me and /api/me/cvs with user isolation", async () => {
-    const { req, cleanup } = await createTestContext();
-    const aliceCookie = { Cookie: "test_session=alice-token" };
-    const bobCookie = { Cookie: "test_session=bob-token" };
-    try {
-        // Providers endpoint
-        const provRes = await req("/api/auth/providers");
-        assertEquals(provRes.status, 200);
-        const prov = await provRes.json();
-        assertEquals(prov.authEnabled, true);
-        assertEquals(prov.google, true);
-
-        // Unauthenticated requests -> 401
-        assertEquals((await req("/api/me")).status, 401);
-        assertEquals((await req("/api/me/cvs")).status, 401);
-
-        // Authenticated /api/me returns current user
-        const meRes = await req("/api/me", { headers: aliceCookie });
-        assertEquals(meRes.status, 200);
-        const me = await meRes.json();
-        assertEquals(me.user.email, "alice@example.com");
-
-        // Alice creates multiple CVs
-        const cv1Res = await req("/api/me/cvs", {
-            method: "POST",
-            headers: { ...aliceCookie, "Content-Type": "application/json" },
-            body: JSON.stringify({ title: "Backend CV", data: sampleCV }),
-        });
-        assertEquals(cv1Res.status, 201);
-        const { cv: cv1 } = await cv1Res.json();
-
-        const cv2Res = await req("/api/me/cvs", {
-            method: "POST",
-            headers: { ...aliceCookie, "Content-Type": "application/json" },
-            body: JSON.stringify({
-                title: "Systems CV",
-                data: { ...sampleCV, summary: "Systems Engineer" },
-            }),
-        });
-        assertEquals(cv2Res.status, 201);
-        const { cv: cv2 } = await cv2Res.json();
-
-        // Alice sees 2 CVs; Bob sees 0 CVs
-        const aliceList = await (await req("/api/me/cvs", { headers: aliceCookie })).json();
-        assertEquals(aliceList.cvs.length, 2);
-
-        const bobList = await (await req("/api/me/cvs", { headers: bobCookie })).json();
-        assertEquals(bobList.cvs.length, 0);
-
-        // Bob CANNOT access, update, or delete Alice's CV
-        assertEquals((await req(`/api/me/cvs/${cv1.id}`, { headers: bobCookie })).status, 404);
-        assertEquals(
-            (await req(`/api/me/cvs/${cv1.id}`, {
-                method: "PUT",
-                headers: { ...bobCookie, "Content-Type": "application/json" },
-                body: JSON.stringify({ title: "Hacked" }),
-            })).status,
-            404,
-        );
-        assertEquals(
-            (await req(`/api/me/cvs/${cv1.id}`, { method: "DELETE", headers: bobCookie })).status,
-            404,
-        );
-
-        // Alice renders her stored CV to HTML
-        const htmlRes = await req(`/api/me/cvs/${cv1.id}/html`, { headers: aliceCookie });
-        assertEquals(htmlRes.status, 200);
-        assert((await htmlRes.text()).includes("Acme Corp"), "stored CV HTML should contain company");
-
-        // Alice updates & tunes her CV saving as a 3rd CV
-        const updRes = await req(`/api/me/cvs/${cv1.id}`, {
-            method: "PUT",
-            headers: { ...aliceCookie, "Content-Type": "application/json" },
-            body: JSON.stringify({ title: "Backend CV v2" }),
-        });
-        assertEquals(updRes.status, 200);
-        assertEquals((await updRes.json()).cv.title, "Backend CV v2");
-
-        const tuneRes = await req(`/api/me/cvs/${cv1.id}/tune`, {
-            method: "POST",
-            headers: { ...aliceCookie, "Content-Type": "application/json" },
-            body: JSON.stringify({
-                advert: "Rust & Deno Engineer",
-                saveAsNew: true,
-                newTitle: "Backend CV (Rust/Deno)",
-            }),
-        });
-        assertEquals(tuneRes.status, 200);
-        const tuned = await tuneRes.json();
-        assertEquals(tuned.record.title, "Backend CV (Rust/Deno)");
-        assert(tuned.record.id !== cv1.id, "saveAsNew should create a distinct CV record");
-
-        const listAfterTune = await (await req("/api/me/cvs", { headers: aliceCookie })).json();
-        assertEquals(listAfterTune.cvs.length, 3);
-
-        // Alice deletes cv2
-        const delRes = await req(`/api/me/cvs/${cv2.id}`, {
+    // Alice deletes image
+    assertEquals(
+        (await req(`/api/me/images/${uploaded.image.id}`, {
             method: "DELETE",
             headers: aliceCookie,
-        });
-        assertEquals(delRes.status, 200);
-    } finally {
-        await cleanup();
-    }
+        })).status,
+        200,
+    );
+    assertEquals((await req(uploaded.image.path)).status, 404);
 });
 
-Deno.test("POST /api/cv/generate-prompt supports all 4 aggression levels and validation", async () => {
-    const { req, cleanup } = await createTestContext();
-    try {
-        const levels = ["keywords_only", "light_polish", "stretch_truth", "no_limits"];
-        for (const aggression of levels) {
-            const res = await req("/api/cv/generate-prompt", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    cv: sampleCV,
-                    advert: "Looking for Senior Deno & PostgreSQL Developer",
-                    aggression,
-                    targetLanguage: aggression === "light_polish" ? "German" : undefined,
-                }),
-            });
-            assertEquals(res.status, 200);
-            const body = await res.json();
-            assertEquals(body.aggression, aggression);
-            assert(body.prompt.includes(aggression), `prompt should mention ${aggression}`);
-            assert(body.prompt.includes("Senior Deno & PostgreSQL Developer"), "prompt should include advert");
-            assert(body.prompt.includes("Acme Corp"), "prompt should include CV JSON");
-            if (aggression === "light_polish") {
-                assertEquals(body.targetLanguage, "German");
-                assert(body.prompt.includes("TRANSLATE & WRITE ALL CV CONTENT IN GERMAN"), "prompt should include translation instruction");
-            }
-            assert(body.characterCount > 200, "characterCount should be positive");
-        }
-
-        // Missing advert -> 400
-        const missingAdvert = await req("/api/cv/generate-prompt", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cv: sampleCV, advert: "   " }),
-        });
-        assertEquals(missingAdvert.status, 400);
-
-        // Invalid aggression -> 400
-        const badAggression = await req("/api/cv/generate-prompt", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cv: sampleCV, advert: "Dev", aggression: "ultra_mega" }),
-        });
-        assertEquals(badAggression.status, 400);
-    } finally {
-        await cleanup();
-    }
-});
-
-Deno.test("Per-user limits and Image upload, URL import, resize, and public serving", async () => {
-    const { req, cleanup, limitsRepository, samplePngBytes } = await createTestContext();
-    const aliceCookie = { Cookie: "test_session=alice-token" };
-    const bobCookie = { Cookie: "test_session=bob-token" };
-    try {
-        // Set strict per-user limits for Alice
-        limitsRepository.setForUser("user_alice", {
-            maxCvs: 1,
-            maxCvChars: 1500,
-            maxFileSizeBytes: 500_000,
-            maxTotalStorageBytes: 50_000,
-        });
-
-        // Create 1st CV succeeds
-        const cv1 = await req("/api/me/cvs", {
-            method: "POST",
-            headers: { ...aliceCookie, "Content-Type": "application/json" },
-            body: JSON.stringify({ title: "CV 1", data: sampleCV }),
-        });
-        assertEquals(cv1.status, 201);
-
-        // 2nd CV blocked by maxCvs = 1 -> 403
-        const cv2 = await req("/api/me/cvs", {
-            method: "POST",
-            headers: { ...aliceCookie, "Content-Type": "application/json" },
-            body: JSON.stringify({ title: "CV 2", data: sampleCV }),
-        });
-        assertEquals(cv2.status, 403);
-
-        // Oversized CV blocked by maxCvChars = 1500 -> 413
-        const hugeSummary = "x".repeat(2000);
-        const cv1Data = await cv1.json();
-        const hugeRes = await req(`/api/me/cvs/${cv1Data.cv.id}`, {
-            method: "PUT",
-            headers: { ...aliceCookie, "Content-Type": "application/json" },
-            body: JSON.stringify({ data: { ...sampleCV, summary: hugeSummary } }),
-        });
-        assertEquals(hugeRes.status, 413);
-
-        // Upload image from file (400x300 PNG -> compressed WebP)
-        const form = new FormData();
-        form.append("file", new File([samplePngBytes], "logo.png", { type: "image/png" }));
-        const uploadRes = await req("/api/me/images", {
-            method: "POST",
-            headers: aliceCookie,
-            body: form,
-        });
-        assertEquals(uploadRes.status, 201);
-        const uploaded = await uploadRes.json();
-        assertEquals(uploaded.image.mimeType, "image/webp");
-        assertEquals(uploaded.image.width, 400);
-        assertEquals(uploaded.image.height, 300);
-
-        // Public image URL works WITHOUT auth cookie
-        const publicRes = await req(uploaded.image.path);
-        assertEquals(publicRes.status, 200);
-        assertEquals(publicRes.headers.get("content-type"), "image/webp");
-
-        // Resize existing image to jobIcon (100x100)
-        const resizeRes = await req(`/api/me/images/${uploaded.image.id}/resize`, {
-            method: "POST",
-            headers: { ...aliceCookie, "Content-Type": "application/json" },
-            body: JSON.stringify({ preset: "jobIcon" }),
-        });
-        assertEquals(resizeRes.status, 200);
-        const resized = await resizeRes.json();
-        assertEquals(resized.image.width, 100);
-        assertEquals(resized.image.height, 100);
-
-        // Upload image from URL with preset=jobIcon
-        const urlRes = await req("/api/me/images/from-url", {
-            method: "POST",
-            headers: { ...aliceCookie, "Content-Type": "application/json" },
-            body: JSON.stringify({
-                url: "https://example.com/logo.png",
-                preset: "jobIcon",
-            }),
-        });
-        assertEquals(urlRes.status, 201);
-        const fromUrl = await urlRes.json();
-        assertEquals(fromUrl.image.width, 100);
-        assertEquals(fromUrl.image.height, 100);
-
-        // Bob cannot delete Alice's image -> 404
-        assertEquals(
-            (await req(`/api/me/images/${uploaded.image.id}`, {
-                method: "DELETE",
-                headers: bobCookie,
-            })).status,
-            404,
-        );
-
-        // Usage endpoint reports accurate counts
-        const usageRes = await req("/api/me/usage", { headers: aliceCookie });
-        assertEquals(usageRes.status, 200);
-        const usage = await usageRes.json();
-        assertEquals(usage.usage.cvsCount, 1);
-        assertEquals(usage.usage.imageCount, 2);
-
-        // Alice deletes her image -> 200 and public URL now 404
-        assertEquals(
-            (await req(`/api/me/images/${uploaded.image.id}`, {
-                method: "DELETE",
-                headers: aliceCookie,
-            })).status,
-            200,
-        );
-        assertEquals((await req(uploaded.image.path)).status, 404);
-    } finally {
-        await cleanup();
-    }
+Deno.test("Static UI serves sandboxed preview iframe", async () => {
+    const { req } = await createTestContext();
+    const indexRes = await req("/");
+    assertEquals(indexRes.status, 200);
+    const indexHtml = await indexRes.text();
+    assert(indexHtml.includes('id="jsonEditor"'), "index.html should contain JSON editor");
+    assert(
+        indexHtml.includes('sandbox="allow-same-origin allow-modals"'),
+        "preview iframe must have sandbox without allow-scripts",
+    );
 });

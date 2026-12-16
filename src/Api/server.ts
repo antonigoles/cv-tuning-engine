@@ -1,15 +1,60 @@
 import { Application, Router } from "https://deno.land/x/oak/mod.ts";
 import { ApiDependencies, createApiRouter, HttpError } from "./routes.ts";
+import RateLimiter from "./rateLimiter.ts";
+import Env from "../Core/Env.ts";
+
+const MAX_JSON_BODY_BYTES = 256 * 1024; // 256 KB
+const MAX_UPLOAD_BODY_BYTES = 10 * 1024 * 1024; // 10 MB (multipart overhead over 8 MB image limit)
+
+function getAllowedOrigins(): Set<string> {
+    const allowed = new Set<string>();
+    try {
+        const base = new URL(Env.getAuthBaseURL()).origin;
+        allowed.add(base);
+    } catch {
+        // Ignore invalid base URL
+    }
+    const extra = Deno.env.get("ALLOWED_ORIGINS") ?? "";
+    for (const part of extra.split(",")) {
+        const trimmed = part.trim();
+        if (trimmed) {
+            try {
+                allowed.add(new URL(trimmed).origin);
+            } catch {
+                // Ignore invalid origin
+            }
+        }
+    }
+    return allowed;
+}
+
+function isHeavyEndpoint(pathname: string, method: string): boolean {
+    if (method !== "POST") return false;
+    return (
+        pathname === "/api/me/images" ||
+        pathname === "/api/me/images/from-url" ||
+        /^\/api\/me\/images\/[^/]+\/resize$/.test(pathname) ||
+        pathname === "/api/cv/tune" ||
+        /^\/api\/me\/cvs\/[^/]+\/tune$/.test(pathname) ||
+        pathname === "/api/llm/fix-json"
+    );
+}
 
 class Server {
     private port: number;
     private app: Application;
     private router: Router;
     private deps: ApiDependencies;
+    private allowedOrigins: Set<string>;
+    private generalLimiter: RateLimiter;
+    private heavyLimiter: RateLimiter;
 
     private constructor(port: number, deps: ApiDependencies = {}) {
         this.port = port;
         this.deps = deps;
+        this.allowedOrigins = getAllowedOrigins();
+        this.generalLimiter = new RateLimiter(180, 60_000);
+        this.heavyLimiter = new RateLimiter(25, 60_000);
         this.app = new Application();
         this.router = createApiRouter(deps);
 
@@ -20,11 +65,19 @@ class Server {
     }
 
     private configureMiddleware(): void {
-        // CORS headers (supports credentials/cookies for auth sessions)
+        // Global security headers + strict CORS allowlist
         this.app.use(async (ctx, next) => {
+            ctx.response.headers.set("X-Content-Type-Options", "nosniff");
+            ctx.response.headers.set("X-Frame-Options", "DENY");
+            ctx.response.headers.set("Referrer-Policy", "no-referrer");
+            ctx.response.headers.set(
+                "Permissions-Policy",
+                "camera=(), microphone=(), geolocation=()",
+            );
+
             const origin = ctx.request.headers.get("origin");
-            ctx.response.headers.set("Access-Control-Allow-Origin", origin ?? "*");
-            if (origin) {
+            if (origin && this.allowedOrigins.has(origin)) {
+                ctx.response.headers.set("Access-Control-Allow-Origin", origin);
                 ctx.response.headers.set("Access-Control-Allow-Credentials", "true");
                 ctx.response.headers.set("Vary", "Origin");
             }
@@ -45,7 +98,58 @@ class Server {
             await next();
         });
 
-        // Centralized JSON error handler
+        // Rate limiting (per client IP)
+        if (!this.deps.disableRateLimit) {
+            this.app.use(async (ctx, next) => {
+                const pathname = ctx.request.url.pathname;
+                if (!pathname.startsWith("/api/")) {
+                    await next();
+                    return;
+                }
+
+                const ip = ctx.request.ip || "unknown";
+                const limiter = isHeavyEndpoint(pathname, ctx.request.method)
+                    ? this.heavyLimiter
+                    : this.generalLimiter;
+                const result = limiter.check(`${ip}:${limiter === this.heavyLimiter ? "heavy" : "gen"}`);
+                if (!result.allowed) {
+                    ctx.response.status = 429;
+                    ctx.response.headers.set("Retry-After", String(result.retryAfterSeconds));
+                    ctx.response.body = {
+                        error: "Too many requests. Please slow down and try again shortly.",
+                    };
+                    return;
+                }
+
+                await next();
+            });
+        }
+
+        // Pre-parse body size guard (prevents OOM from oversized Content-Length)
+        this.app.use(async (ctx, next) => {
+            const method = ctx.request.method;
+            if (method === "POST" || method === "PUT" || method === "PATCH") {
+                const contentLengthHeader = ctx.request.headers.get("content-length");
+                if (contentLengthHeader) {
+                    const declared = Number(contentLengthHeader);
+                    const pathname = ctx.request.url.pathname;
+                    const maxBytes = pathname === "/api/me/images"
+                        ? MAX_UPLOAD_BODY_BYTES
+                        : MAX_JSON_BODY_BYTES;
+                    if (Number.isFinite(declared) && declared > maxBytes) {
+                        ctx.response.status = 413;
+                        ctx.response.body = {
+                            error: `Request body too large (max ${Math.round(maxBytes / 1024)} KB).`,
+                        };
+                        return;
+                    }
+                }
+            }
+
+            await next();
+        });
+
+        // Centralized JSON error handler (never leaks raw internal errors on 500)
         this.app.use(async (ctx, next) => {
             try {
                 await next();
@@ -59,12 +163,10 @@ class Server {
                     return;
                 }
 
-                const message = err instanceof Error ? err.message : String(err);
                 console.error(`[API Error] ${ctx.request.method} ${ctx.request.url.pathname}:`, err);
                 ctx.response.status = 500;
                 ctx.response.body = {
                     error: "Internal server error",
-                    details: message,
                 };
             }
         });
