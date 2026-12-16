@@ -1315,6 +1315,7 @@ const CV_FONT_OPTIONS = [
     { name: "Source Sans 3", cssFamily: '"Source Sans 3", sans-serif', sample: "Editorial" },
     { name: "Merriweather", cssFamily: '"Merriweather", Georgia, serif', sample: "Serif" },
     { name: "Georgia", cssFamily: 'Georgia, "Times New Roman", serif', sample: "Classic Serif" },
+    { name: "Times New Roman", cssFamily: '"Times New Roman", Times, serif', sample: "Traditional" },
     { name: "JetBrains Mono", cssFamily: '"JetBrains Mono", monospace', sample: "Mono" },
 ];
 

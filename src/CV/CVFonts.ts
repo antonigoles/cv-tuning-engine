@@ -61,6 +61,12 @@ export const SUPPORTED_CV_FONTS: readonly CVFontConfig[] = [
         googleFontsHref: null,
     },
     {
+        name: "Times New Roman",
+        label: "Times New Roman (Traditional Serif)",
+        cssFamily: '"Times New Roman", Times, serif',
+        googleFontsHref: null,
+    },
+    {
         name: "JetBrains Mono",
         label: "JetBrains Mono (Developer Mono)",
         cssFamily: '"JetBrains Mono", monospace',
