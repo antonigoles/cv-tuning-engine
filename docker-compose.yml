@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cvtuner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cvtuner_password}
+      POSTGRES_DB: ${POSTGRES_DB:-cv_tuning_engine}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cvtuner} -d ${POSTGRES_DB:-cv_tuning_engine}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      PORT: 8080
+      ASSETS_FOLDER_PATH: /app/assets
+      EXPORTS_FOLDER_PATH: /app/exports
+      DATABASE_URL: postgres://${POSTGRES_USER:-cvtuner}:${POSTGRES_PASSWORD:-cvtuner_password}@db:5432/${POSTGRES_DB:-cv_tuning_engine}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      LOCAL_MODEL: ${LOCAL_MODEL:-qwen3:14b-q4_K_M}
+      OPEN_AI_TOKEN: ${OPEN_AI_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./exports:/app/exports
+      - ./assets:/app/assets:ro
+      - ./src/public:/app/src/public:ro
+
+volumes:
+  pgdata:

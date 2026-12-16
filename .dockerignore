@@ -1,0 +1,11 @@
+.git
+.gitignore
+.vscode
+.env
+temp
+temp.zip
+exports
+tests
+*.sh
+README.md
+AGENTS.md
