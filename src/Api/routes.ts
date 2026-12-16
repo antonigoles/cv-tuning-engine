@@ -8,6 +8,11 @@ import TuningService from "../Tuning/TuningService.ts";
 import Advert from "../Tuning/Advert.ts";
 import LLMStructureFixerService from "../LLMCommunication/LLMStructureFixerService.ts";
 import Env from "../Core/Env.ts";
+import {
+    DuplicateEmailError,
+    ICVRepository,
+    IUserRepository,
+} from "../Database/types.ts";
 
 export interface ApiDependencies {
     importService?: ImportService;
@@ -16,6 +21,9 @@ export interface ApiDependencies {
     jsonFixer?: (input: string) => Promise<string>;
     exportsDir?: string;
     assetsDir?: string;
+    userRepository?: IUserRepository;
+    cvRepository?: ICVRepository;
+    dbHealthCheck?: () => Promise<boolean>;
 }
 
 class HttpError extends Error {
@@ -114,6 +122,25 @@ function safeEnvRead(reader: () => string): string | null {
     }
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function assertValidUuid(value: string | undefined, label: string): string {
+    if (!value || !UUID_REGEX.test(value)) {
+        throw new HttpError(400, `Invalid ${label} format. Expected a UUID.`);
+    }
+    return value;
+}
+
+function requireRepo<T>(repo: T | undefined): T {
+    if (!repo) {
+        throw new HttpError(
+            503,
+            "Database is not configured. Set DATABASE_URL to enable users and CV storage.",
+        );
+    }
+    return repo;
+}
+
 export function createApiRouter(deps: ApiDependencies = {}): Router {
     const router = new Router();
     const importService = deps.importService ?? new ImportService();
@@ -122,14 +149,23 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
     const jsonFixer = deps.jsonFixer ?? ((input: string) => LLMStructureFixerService.fixToJSON(input));
     const exportsDir = resolveExportsDir(deps.exportsDir);
     const assetsDir = resolveAssetsDir(deps.assetsDir);
+    const userRepo = deps.userRepository;
+    const cvRepo = deps.cvRepository;
 
     // Health & system info
-    router.get("/api/health", (ctx) => {
+    router.get("/api/health", async (ctx) => {
         const uptime = Math.floor(performance.now() / 1000);
+        let database: "connected" | "disconnected" | "not_configured" = "not_configured";
+        if (deps.dbHealthCheck) {
+            database = (await deps.dbHealthCheck()) ? "connected" : "disconnected";
+        } else if (userRepo && cvRepo) {
+            database = "connected";
+        }
         ctx.response.body = {
             status: "ok",
             uptimeSeconds: uptime,
             denoVersion: Deno.version.deno,
+            database,
             config: {
                 model: safeEnvRead(() => Env.getModelName()),
                 ollamaUrl: safeEnvRead(() => Env.getOllamaURL()),
@@ -544,6 +580,276 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
             }
             throw err;
         }
+    });
+
+    // ========================
+    // Users CRUD (PostgreSQL)
+    // ========================
+
+    router.get("/api/users", async (ctx) => {
+        const repo = requireRepo(userRepo);
+        const users = await repo.list();
+        ctx.response.body = { users };
+    });
+
+    router.post("/api/users", async (ctx) => {
+        const repo = requireRepo(userRepo);
+        const body = await readJsonBody(ctx);
+        if (typeof body.email !== "string" || !body.email.trim()) {
+            throw new HttpError(400, "Field 'email' is required.");
+        }
+        if (typeof body.name !== "string" || !body.name.trim()) {
+            throw new HttpError(400, "Field 'name' is required.");
+        }
+
+        try {
+            const user = await repo.create({
+                email: body.email.trim(),
+                name: body.name.trim(),
+            });
+            ctx.response.status = 201;
+            ctx.response.body = { user };
+        } catch (err) {
+            if (err instanceof DuplicateEmailError) {
+                throw new HttpError(409, err.message);
+            }
+            throw err;
+        }
+    });
+
+    router.get("/api/users/:userId", async (ctx) => {
+        const repo = requireRepo(userRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+        const user = await repo.findById(userId);
+        if (!user) {
+            throw new HttpError(404, `User '${userId}' not found.`);
+        }
+        ctx.response.body = { user };
+    });
+
+    router.put("/api/users/:userId", async (ctx) => {
+        const repo = requireRepo(userRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+        const body = await readJsonBody(ctx);
+
+        const update: { email?: string; name?: string } = {};
+        if (body.email !== undefined) {
+            if (typeof body.email !== "string" || !body.email.trim()) {
+                throw new HttpError(400, "Field 'email' must be a non-empty string.");
+            }
+            update.email = body.email.trim();
+        }
+        if (body.name !== undefined) {
+            if (typeof body.name !== "string" || !body.name.trim()) {
+                throw new HttpError(400, "Field 'name' must be a non-empty string.");
+            }
+            update.name = body.name.trim();
+        }
+
+        try {
+            const user = await repo.update(userId, update);
+            if (!user) {
+                throw new HttpError(404, `User '${userId}' not found.`);
+            }
+            ctx.response.body = { user };
+        } catch (err) {
+            if (err instanceof DuplicateEmailError) {
+                throw new HttpError(409, err.message);
+            }
+            throw err;
+        }
+    });
+
+    router.delete("/api/users/:userId", async (ctx) => {
+        const repo = requireRepo(userRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+        const deleted = await repo.delete(userId);
+        if (!deleted) {
+            throw new HttpError(404, `User '${userId}' not found.`);
+        }
+        ctx.response.body = { deleted: userId };
+    });
+
+    // =========================================
+    // User CVs CRUD & Operations (PostgreSQL)
+    // =========================================
+
+    router.get("/api/users/:userId/cvs", async (ctx) => {
+        const users = requireRepo(userRepo);
+        const cvs = requireRepo(cvRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+
+        const user = await users.findById(userId);
+        if (!user) {
+            throw new HttpError(404, `User '${userId}' not found.`);
+        }
+
+        const list = await cvs.listByUserId(userId);
+        ctx.response.body = { cvs: list };
+    });
+
+    router.post("/api/users/:userId/cvs", async (ctx) => {
+        const users = requireRepo(userRepo);
+        const cvs = requireRepo(cvRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+
+        const user = await users.findById(userId);
+        if (!user) {
+            throw new HttpError(404, `User '${userId}' not found.`);
+        }
+
+        const body = await readJsonBody(ctx);
+        const title = typeof body.title === "string" && body.title.trim()
+            ? body.title.trim()
+            : `CV ${new Date().toISOString().slice(0, 10)}`;
+        const rawCvData = body.data ?? body.cv ?? body.json ?? body;
+        const cvData = extractCVPayload(rawCvData);
+
+        // Validate that CV can be constructed cleanly
+        CVFactory.fromJSON(cvData);
+
+        const record = await cvs.create({
+            userId,
+            title,
+            data: cvData,
+        });
+
+        ctx.response.status = 201;
+        ctx.response.body = { cv: record };
+    });
+
+    router.get("/api/users/:userId/cvs/:cvId", async (ctx) => {
+        const cvs = requireRepo(cvRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+        const cvId = assertValidUuid(ctx.params.cvId, "cvId");
+
+        const record = await cvs.findByIdForUser(userId, cvId);
+        if (!record) {
+            throw new HttpError(404, `CV '${cvId}' not found for user '${userId}'.`);
+        }
+
+        const response: Record<string, any> = { cv: record };
+        if (ctx.request.url.searchParams.get("renderHtml") === "true") {
+            response.html = await CVFactory.fromJSON(record.data).renderFromTemplate();
+        }
+        ctx.response.body = response;
+    });
+
+    router.put("/api/users/:userId/cvs/:cvId", async (ctx) => {
+        const cvs = requireRepo(cvRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+        const cvId = assertValidUuid(ctx.params.cvId, "cvId");
+        const body = await readJsonBody(ctx);
+
+        const update: { title?: string; data?: Record<string, any> } = {};
+        if (body.title !== undefined) {
+            if (typeof body.title !== "string" || !body.title.trim()) {
+                throw new HttpError(400, "Field 'title' must be a non-empty string.");
+            }
+            update.title = body.title.trim();
+        }
+
+        const maybeData = body.data ?? body.cv ?? body.json;
+        if (maybeData !== undefined) {
+            const cvData = extractCVPayload(maybeData);
+            CVFactory.fromJSON(cvData);
+            update.data = cvData;
+        }
+
+        if (update.title === undefined && update.data === undefined) {
+            throw new HttpError(400, "Provide at least 'title' or 'data'/'cv' to update.");
+        }
+
+        const updated = await cvs.update(userId, cvId, update);
+        if (!updated) {
+            throw new HttpError(404, `CV '${cvId}' not found for user '${userId}'.`);
+        }
+
+        ctx.response.body = { cv: updated };
+    });
+
+    router.delete("/api/users/:userId/cvs/:cvId", async (ctx) => {
+        const cvs = requireRepo(cvRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+        const cvId = assertValidUuid(ctx.params.cvId, "cvId");
+
+        const deleted = await cvs.delete(userId, cvId);
+        if (!deleted) {
+            throw new HttpError(404, `CV '${cvId}' not found for user '${userId}'.`);
+        }
+
+        ctx.response.body = { deleted: cvId };
+    });
+
+    router.get("/api/users/:userId/cvs/:cvId/html", async (ctx) => {
+        const cvs = requireRepo(cvRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+        const cvId = assertValidUuid(ctx.params.cvId, "cvId");
+
+        const record = await cvs.findByIdForUser(userId, cvId);
+        if (!record) {
+            throw new HttpError(404, `CV '${cvId}' not found for user '${userId}'.`);
+        }
+
+        const html = await CVFactory.fromJSON(record.data).renderFromTemplate();
+        ctx.response.headers.set("Content-Type", "text/html; charset=utf-8");
+        ctx.response.body = html;
+    });
+
+    router.post("/api/users/:userId/cvs/:cvId/tune", async (ctx) => {
+        const cvs = requireRepo(cvRepo);
+        const userId = assertValidUuid(ctx.params.userId, "userId");
+        const cvId = assertValidUuid(ctx.params.cvId, "cvId");
+
+        const record = await cvs.findByIdForUser(userId, cvId);
+        if (!record) {
+            throw new HttpError(404, `CV '${cvId}' not found for user '${userId}'.`);
+        }
+
+        const body = await readJsonBody(ctx);
+        let advert: Advert | null = null;
+        if (typeof body.advert === "string" && body.advert.trim()) {
+            advert = new Advert(body.advert.trim());
+        } else if (typeof body.advertFile === "string" && body.advertFile.trim()) {
+            const advertFilename = sanitizeFilename(body.advertFile);
+            try {
+                advert = await Advert.fromPath(`${assetsDir}/${advertFilename}`);
+            } catch (err) {
+                if (err instanceof Deno.errors.NotFound) {
+                    throw new HttpError(404, `Advert file '${advertFilename}' not found in assets.`);
+                }
+                throw err;
+            }
+        }
+
+        const cv = CVFactory.fromJSON(record.data);
+        const tunedCV = await tuningServiceFactory().tuneCV(cv, advert);
+        const tunedJson = tunedCV.toJSON();
+
+        let savedRecord = record;
+        if (body.saveAsNew === true) {
+            const newTitle = typeof body.newTitle === "string" && body.newTitle.trim()
+                ? body.newTitle.trim()
+                : `${record.title} (tuned)`;
+            savedRecord = await cvs.create({
+                userId,
+                title: newTitle,
+                data: tunedJson,
+            });
+        } else if (body.updateInPlace === true) {
+            savedRecord = (await cvs.update(userId, cvId, { data: tunedJson })) ?? record;
+        }
+
+        const response: Record<string, any> = {
+            cv: tunedJson,
+            record: savedRecord,
+            usedAdvert: advert !== null,
+        };
+        if (body.renderHtml !== false) {
+            response.html = await tunedCV.renderFromTemplate();
+        }
+
+        ctx.response.body = response;
     });
 
     return router;

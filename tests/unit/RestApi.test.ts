@@ -3,6 +3,123 @@ import Server from "../../src/Api/server.ts";
 import CV from "../../src/CV/CV.ts";
 import CVFactory from "../../src/CV/CVFactory.ts";
 import Advert from "../../src/Tuning/Advert.ts";
+import {
+    CreateCVInput,
+    CreateUserInput,
+    CVRecord,
+    DuplicateEmailError,
+    ICVRepository,
+    IUserRepository,
+    UpdateCVInput,
+    UpdateUserInput,
+    UserRecord,
+} from "../../src/Database/types.ts";
+
+class InMemoryUserRepository implements IUserRepository {
+    private users = new Map<string, UserRecord>();
+    constructor(private onDeleteUser?: (userId: string) => void) {}
+
+    async list(): Promise<UserRecord[]> {
+        return Array.from(this.users.values());
+    }
+    async findById(id: string): Promise<UserRecord | null> {
+        return this.users.get(id) ?? null;
+    }
+    async findByEmail(email: string): Promise<UserRecord | null> {
+        const lower = email.toLowerCase();
+        for (const u of this.users.values()) {
+            if (u.email.toLowerCase() === lower) return u;
+        }
+        return null;
+    }
+    async create(input: CreateUserInput): Promise<UserRecord> {
+        if (await this.findByEmail(input.email)) {
+            throw new DuplicateEmailError(input.email);
+        }
+        const now = new Date().toISOString();
+        const user: UserRecord = {
+            id: crypto.randomUUID(),
+            email: input.email,
+            name: input.name,
+            createdAt: now,
+            updatedAt: now,
+        };
+        this.users.set(user.id, user);
+        return user;
+    }
+    async update(id: string, input: UpdateUserInput): Promise<UserRecord | null> {
+        const existing = this.users.get(id);
+        if (!existing) return null;
+        if (input.email && input.email.toLowerCase() !== existing.email.toLowerCase()) {
+            if (await this.findByEmail(input.email)) {
+                throw new DuplicateEmailError(input.email);
+            }
+        }
+        const updated: UserRecord = {
+            ...existing,
+            email: input.email ?? existing.email,
+            name: input.name ?? existing.name,
+            updatedAt: new Date().toISOString(),
+        };
+        this.users.set(id, updated);
+        return updated;
+    }
+    async delete(id: string): Promise<boolean> {
+        const existed = this.users.delete(id);
+        if (existed) this.onDeleteUser?.(id);
+        return existed;
+    }
+}
+
+class InMemoryCVRepository implements ICVRepository {
+    private cvs = new Map<string, CVRecord>();
+
+    deleteByUserId(userId: string): void {
+        for (const [id, cv] of this.cvs.entries()) {
+            if (cv.userId === userId) this.cvs.delete(id);
+        }
+    }
+    async listByUserId(userId: string): Promise<CVRecord[]> {
+        return Array.from(this.cvs.values()).filter((c) => c.userId === userId);
+    }
+    async findById(id: string): Promise<CVRecord | null> {
+        return this.cvs.get(id) ?? null;
+    }
+    async findByIdForUser(userId: string, cvId: string): Promise<CVRecord | null> {
+        const cv = this.cvs.get(cvId);
+        return cv && cv.userId === userId ? cv : null;
+    }
+    async create(input: CreateCVInput): Promise<CVRecord> {
+        const now = new Date().toISOString();
+        const rec: CVRecord = {
+            id: crypto.randomUUID(),
+            userId: input.userId,
+            title: input.title,
+            data: structuredClone(input.data),
+            createdAt: now,
+            updatedAt: now,
+        };
+        this.cvs.set(rec.id, rec);
+        return rec;
+    }
+    async update(userId: string, cvId: string, input: UpdateCVInput): Promise<CVRecord | null> {
+        const existing = await this.findByIdForUser(userId, cvId);
+        if (!existing) return null;
+        const updated: CVRecord = {
+            ...existing,
+            title: input.title ?? existing.title,
+            data: input.data ? structuredClone(input.data) : existing.data,
+            updatedAt: new Date().toISOString(),
+        };
+        this.cvs.set(cvId, updated);
+        return updated;
+    }
+    async delete(userId: string, cvId: string): Promise<boolean> {
+        const existing = await this.findByIdForUser(userId, cvId);
+        if (!existing) return false;
+        return this.cvs.delete(cvId);
+    }
+}
 
 function assert(condition: unknown, message: string): void {
     if (!condition) {
@@ -60,9 +177,14 @@ async function createTestContext() {
     await Deno.writeTextFile(`${tempAssetsDir}/sample_advert.txt`, "Looking for a TypeScript & Deno Backend Engineer.");
 
     const tuneCalls: Array<{ cvName: string; advertText: string | null }> = [];
+    const cvRepository = new InMemoryCVRepository();
+    const userRepository = new InMemoryUserRepository((uid) => cvRepository.deleteByUserId(uid));
     const server = Server.create(0, {
         exportsDir: tempExportsDir,
         assetsDir: tempAssetsDir,
+        userRepository,
+        cvRepository,
+        dbHealthCheck: async () => true,
         tuningServiceFactory: () => ({
             async tuneCV(cv: CV, advert: Advert | null): Promise<CV> {
                 const json = cv.toJSON();
@@ -371,6 +493,113 @@ Deno.test("Static UI files are served on /, /styles.css, /app.js", async () => {
         const jsRes = await req("/app.js");
         assertEquals(jsRes.status, 200);
         assert((await jsRes.text()).includes("/api/cv/render/html"), "app.js should call render endpoint");
+    } finally {
+        await cleanup();
+    }
+});
+
+Deno.test("Users CRUD and multiple CVs per user stored in DB", async () => {
+    const { req, cleanup } = await createTestContext();
+    try {
+        // Create user
+        const createUserRes = await req("/api/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: "antoni@example.com", name: "Antoni" }),
+        });
+        assertEquals(createUserRes.status, 201);
+        const { user } = await createUserRes.json();
+        assertEquals(user.email, "antoni@example.com");
+
+        // Duplicate email -> 409
+        const dupRes = await req("/api/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: "ANTONI@example.com", name: "Other" }),
+        });
+        assertEquals(dupRes.status, 409);
+
+        // Invalid UUID -> 400
+        const badUuidRes = await req("/api/users/not-a-uuid");
+        assertEquals(badUuidRes.status, 400);
+
+        // Update user
+        const updUserRes = await req(`/api/users/${user.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: "Antoni Goles" }),
+        });
+        assertEquals(updUserRes.status, 200);
+        assertEquals((await updUserRes.json()).user.name, "Antoni Goles");
+
+        // Create multiple CVs for the same user
+        const cv1Res = await req(`/api/users/${user.id}/cvs`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: "Backend CV", data: sampleCV }),
+        });
+        assertEquals(cv1Res.status, 201);
+        const { cv: cv1 } = await cv1Res.json();
+
+        const cv2Res = await req(`/api/users/${user.id}/cvs`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                title: "Systems CV",
+                data: { ...sampleCV, summary: "Systems Engineer" },
+            }),
+        });
+        assertEquals(cv2Res.status, 201);
+        const { cv: cv2 } = await cv2Res.json();
+
+        // List CVs for user -> 2 CVs
+        const listRes = await req(`/api/users/${user.id}/cvs`);
+        assertEquals(listRes.status, 200);
+        const { cvs } = await listRes.json();
+        assertEquals(cvs.length, 2);
+
+        // Render stored CV to HTML
+        const htmlRes = await req(`/api/users/${user.id}/cvs/${cv1.id}/html`);
+        assertEquals(htmlRes.status, 200);
+        assert((await htmlRes.text()).includes("Acme Corp"), "stored CV HTML should contain company");
+
+        // Update stored CV
+        const updCvRes = await req(`/api/users/${user.id}/cvs/${cv1.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: "Backend CV v2" }),
+        });
+        assertEquals(updCvRes.status, 200);
+        assertEquals((await updCvRes.json()).cv.title, "Backend CV v2");
+
+        // Tune stored CV and save as a 3rd CV for the user
+        const tuneRes = await req(`/api/users/${user.id}/cvs/${cv1.id}/tune`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                advert: "Rust & Deno Engineer",
+                saveAsNew: true,
+                newTitle: "Backend CV (Rust/Deno)",
+            }),
+        });
+        assertEquals(tuneRes.status, 200);
+        const tuned = await tuneRes.json();
+        assertEquals(tuned.record.title, "Backend CV (Rust/Deno)");
+        assert(tuned.record.id !== cv1.id, "saveAsNew should create a distinct CV record");
+
+        const listAfterTune = await (await req(`/api/users/${user.id}/cvs`)).json();
+        assertEquals(listAfterTune.cvs.length, 3);
+
+        // Delete one CV
+        const delCvRes = await req(`/api/users/${user.id}/cvs/${cv2.id}`, { method: "DELETE" });
+        assertEquals(delCvRes.status, 200);
+
+        // Delete user (cascades remaining CVs)
+        const delUserRes = await req(`/api/users/${user.id}`, { method: "DELETE" });
+        assertEquals(delUserRes.status, 200);
+
+        const missingUserRes = await req(`/api/users/${user.id}`);
+        assertEquals(missingUserRes.status, 404);
     } finally {
         await cleanup();
     }
