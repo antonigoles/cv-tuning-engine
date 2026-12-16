@@ -50,8 +50,7 @@ class BetterAuthService implements IAuthService {
             basePath: "/api/auth",
             trustedOrigins: [baseURL],
             emailAndPassword: {
-                enabled: true,
-                minPasswordLength: 8,
+                enabled: false,
             },
             socialProviders,
             session: {

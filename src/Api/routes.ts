@@ -190,11 +190,10 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
         };
     });
 
-    // Auth provider capabilities (used by UI to show/hide Google OAuth button)
+    // Auth provider capabilities (Google OAuth only)
     router.get("/api/auth/providers", (ctx) => {
         ctx.response.body = {
             authEnabled: Boolean(authService),
-            emailPassword: Boolean(authService),
             google: authService?.isGoogleEnabled() ?? false,
         };
     });

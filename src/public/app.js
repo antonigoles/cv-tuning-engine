@@ -1,17 +1,9 @@
-// Auth screen elements
+// Auth screen elements (Google OAuth only)
 const authView = document.getElementById("authView");
 const appShell = document.getElementById("appShell");
-const tabSignIn = document.getElementById("tabSignIn");
-const tabSignUp = document.getElementById("tabSignUp");
-const authForm = document.getElementById("authForm");
-const authNameGroup = document.getElementById("authNameGroup");
-const authName = document.getElementById("authName");
-const authEmail = document.getElementById("authEmail");
-const authPassword = document.getElementById("authPassword");
 const authError = document.getElementById("authError");
-const authSubmitBtn = document.getElementById("authSubmitBtn");
-const googleAuthSection = document.getElementById("googleAuthSection");
 const googleSignInBtn = document.getElementById("googleSignInBtn");
+const googleMissingHint = document.getElementById("googleMissingHint");
 
 // User menu & CV bar elements
 const userMenu = document.getElementById("userMenu");
@@ -92,7 +84,6 @@ const STARTER_CV = {
     ]
 };
 
-let authMode = "signin"; // "signin" | "signup"
 let authEnabled = false;
 let currentUser = null;
 let currentCvId = "";
@@ -241,29 +232,12 @@ function scheduleRender() {
 // Auth & Session Handling
 // ========================
 
-function setAuthMode(mode) {
-    authMode = mode;
-    const isSignUp = mode === "signup";
-    tabSignIn.classList.toggle("active", !isSignUp);
-    tabSignUp.classList.toggle("active", isSignUp);
-    authNameGroup.classList.toggle("hidden", !isSignUp);
-    authName.required = isSignUp;
-    authPassword.autocomplete = isSignUp ? "new-password" : "current-password";
-    authSubmitBtn.textContent = isSignUp ? "Create Account" : "Sign In";
-    authError.classList.add("hidden");
-    authError.textContent = "";
-}
-
-tabSignIn.addEventListener("click", () => setAuthMode("signin"));
-tabSignUp.addEventListener("click", () => setAuthMode("signup"));
-
 function showAuthScreen() {
     currentUser = null;
     currentCvId = "";
     userCvsCache = [];
     appShell.classList.add("hidden");
     authView.classList.remove("hidden");
-    authEmail.focus();
 }
 
 function getInitials(name, email) {
@@ -275,6 +249,19 @@ function getInitials(name, email) {
     return src.slice(0, 2).toUpperCase();
 }
 
+function renderUserAvatar(user) {
+    userAvatar.innerHTML = "";
+    if (user.image) {
+        const img = document.createElement("img");
+        img.src = user.image;
+        img.alt = user.name || user.email;
+        img.referrerPolicy = "no-referrer";
+        userAvatar.appendChild(img);
+    } else {
+        userAvatar.textContent = getInitials(user.name, user.email);
+    }
+}
+
 async function enterAppAsUser(user) {
     currentUser = user;
     authView.classList.add("hidden");
@@ -283,7 +270,7 @@ async function enterAppAsUser(user) {
     if (user) {
         userMenu.classList.remove("hidden");
         cvBar.classList.remove("hidden");
-        userAvatar.textContent = getInitials(user.name, user.email);
+        renderUserAvatar(user);
         userDisplayName.textContent = user.name || user.email;
         userDisplayName.title = user.email;
     } else {
@@ -306,55 +293,8 @@ async function enterAppAsUser(user) {
     }
 }
 
-authForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    authError.classList.add("hidden");
-    authSubmitBtn.disabled = true;
-
-    const email = authEmail.value.trim();
-    const password = authPassword.value;
-    const name = authName.value.trim();
-
-    const endpoint = authMode === "signup"
-        ? "/api/auth/sign-up/email"
-        : "/api/auth/sign-in/email";
-    const payload = authMode === "signup"
-        ? { name, email, password }
-        : { email, password };
-
-    try {
-        const res = await apiFetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-            authError.textContent = data.message || data.error || "Authentication failed.";
-            authError.classList.remove("hidden");
-            return;
-        }
-
-        // Verify session cookie via /api/me
-        const meRes = await apiFetch("/api/me");
-        if (!meRes.ok) {
-            authError.textContent = "Signed in, but failed to establish session.";
-            authError.classList.remove("hidden");
-            return;
-        }
-        const me = await meRes.json();
-        authPassword.value = "";
-        await enterAppAsUser(me.user);
-        showToast(`Welcome, ${me.user.name || me.user.email}!`);
-    } catch (err) {
-        authError.textContent = `Request failed: ${err.message}`;
-        authError.classList.remove("hidden");
-    } finally {
-        authSubmitBtn.disabled = false;
-    }
-});
-
 googleSignInBtn.addEventListener("click", async () => {
+    authError.classList.add("hidden");
     googleSignInBtn.disabled = true;
     try {
         const res = await apiFetch("/api/auth/sign-in/social", {
@@ -871,7 +811,8 @@ async function boot() {
         if (provRes.ok) {
             const prov = await provRes.json();
             authEnabled = Boolean(prov.authEnabled);
-            googleAuthSection.classList.toggle("hidden", !prov.google);
+            googleSignInBtn.disabled = !prov.google;
+            googleMissingHint.classList.toggle("hidden", Boolean(prov.google));
         }
     } catch {
         authEnabled = false;
