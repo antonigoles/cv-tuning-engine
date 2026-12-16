@@ -7,92 +7,135 @@
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-    <header class="topbar">
-        <div class="brand">
-            <span class="brand-dot"></span>
-            <span class="brand-title">CV Tuning Engine</span>
-        </div>
+    <!-- Auth Screen (shown when auth is enabled and user is signed out) -->
+    <div id="authView" class="auth-view hidden">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <span class="brand-dot"></span>
+                <h1>CV Tuning Engine</h1>
+            </div>
+            <p class="auth-subtitle">Sign in to manage and tune your CVs.</p>
 
-        <div class="toolbar">
-            <select id="assetSelect" class="control select" title="Load CV from assets">
-                <option value="">Load from assets...</option>
-            </select>
+            <div class="auth-tabs">
+                <button id="tabSignIn" class="auth-tab active" type="button">Sign In</button>
+                <button id="tabSignUp" class="auth-tab" type="button">Create Account</button>
+            </div>
 
-            <label class="control btn" title="Import local JSON file">
-                Import JSON
-                <input id="fileInput" type="file" accept=".json,application/json" hidden>
-            </label>
+            <form id="authForm" class="auth-form">
+                <div id="authNameGroup" class="auth-field hidden">
+                    <label class="field-label" for="authName">Full Name</label>
+                    <input id="authName" class="text-input" type="text" placeholder="Jan Kowalski" autocomplete="name">
+                </div>
 
-            <button id="formatBtn" class="control btn" title="Format JSON (Ctrl+Shift+F)">Format</button>
-            <button id="tuneBtn" class="control btn btn-accent" title="Tune CV with LLM">Tune (LLM)</button>
-            <button id="exportBtn" class="control btn" title="Save HTML &amp; JSON to exports (Ctrl+S)">Export</button>
-            <button id="printBtn" class="control btn" title="Print or Save as PDF">Print / PDF</button>
-        </div>
+                <div class="auth-field">
+                    <label class="field-label" for="authEmail">Email</label>
+                    <input id="authEmail" class="text-input" type="email" placeholder="jan@example.com" required autocomplete="email">
+                </div>
 
-        <div class="status-area">
-            <span id="statusBadge" class="badge badge-idle">Ready</span>
-        </div>
-    </header>
+                <div class="auth-field">
+                    <label class="field-label" for="authPassword">Password</label>
+                    <input id="authPassword" class="text-input" type="password" placeholder="At least 8 characters" required minlength="8" autocomplete="current-password">
+                </div>
 
-    <div id="dbBar" class="db-bar hidden">
-        <div class="db-group">
-            <span class="db-label">User</span>
-            <select id="userSelect" class="control select" title="Select user">
-                <option value="">Select user...</option>
-            </select>
-            <button id="newUserBtn" class="control btn" title="Create new user">+ User</button>
-        </div>
+                <div id="authError" class="auth-error hidden"></div>
 
-        <div class="db-divider"></div>
+                <button id="authSubmitBtn" class="control btn btn-accent auth-submit" type="submit">Sign In</button>
+            </form>
 
-        <div class="db-group">
-            <span class="db-label">Saved CVs</span>
-            <select id="userCvSelect" class="control select" title="Select user CV" disabled>
-                <option value="">No CV selected</option>
-            </select>
-            <button id="newCvBtn" class="control btn" title="Save current JSON as a new CV for user" disabled>+ New CV</button>
-            <button id="saveCvBtn" class="control btn btn-accent" title="Save changes to selected CV in DB" disabled>Save CV</button>
-            <button id="deleteCvBtn" class="control btn btn-danger" title="Delete selected CV" disabled>Delete</button>
+            <div id="googleAuthSection" class="google-section hidden">
+                <div class="auth-divider"><span>or</span></div>
+                <button id="googleSignInBtn" class="control btn auth-google-btn" type="button">
+                    Continue with Google
+                </button>
+            </div>
         </div>
     </div>
 
-    <main class="workspace" id="workspace">
-        <section class="pane pane-editor" id="editorPane">
-            <div class="pane-header">
-                <span class="pane-title">CV JSON</span>
-                <span id="cursorInfo" class="pane-meta">Ln 1, Col 1</span>
+    <!-- Main App Shell (shown when authenticated, or when running without auth) -->
+    <div id="appShell" class="app-shell hidden">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-dot"></span>
+                <span class="brand-title">CV Tuning Engine</span>
             </div>
-            <div class="editor-shell">
-                <pre id="lineNumbers" class="line-numbers" aria-hidden="true">1</pre>
-                <textarea
-                    id="jsonEditor"
-                    class="json-editor"
-                    spellcheck="false"
-                    autocomplete="off"
-                    autocapitalize="off"
-                    placeholder="Paste or load CV JSON here..."
-                ></textarea>
+
+            <div class="toolbar">
+                <select id="assetSelect" class="control select" title="Load template CV from assets">
+                    <option value="">Load template...</option>
+                </select>
+
+                <label class="control btn" title="Import local JSON file">
+                    Import JSON
+                    <input id="fileInput" type="file" accept=".json,application/json" hidden>
+                </label>
+
+                <button id="formatBtn" class="control btn" title="Format JSON (Ctrl+Shift+F)">Format</button>
+                <button id="tuneBtn" class="control btn btn-accent" title="Tune CV with LLM">Tune (LLM)</button>
+                <button id="exportBtn" class="control btn" title="Export HTML &amp; JSON to exports/">Export</button>
+                <button id="printBtn" class="control btn" title="Print or Save as PDF">Print / PDF</button>
             </div>
-            <div id="errorBar" class="error-bar hidden"></div>
-        </section>
 
-        <div id="splitter" class="splitter" title="Drag to resize"></div>
-
-        <section class="pane pane-preview" id="previewPane">
-            <div class="pane-header">
-                <span class="pane-title">Live Preview</span>
-                <div class="preview-controls">
-                    <button id="viewModeBtn" class="mini-btn" title="Toggle A4 paper vs Full width">A4 Paper</button>
-                    <button id="refreshBtn" class="mini-btn" title="Force re-render">Refresh</button>
+            <div class="status-area">
+                <span id="statusBadge" class="badge badge-idle">Ready</span>
+                <div id="userMenu" class="user-menu hidden">
+                    <span id="userAvatar" class="user-avatar"></span>
+                    <span id="userDisplayName" class="user-name"></span>
+                    <button id="signOutBtn" class="control btn" title="Sign out">Sign Out</button>
                 </div>
             </div>
-            <div class="preview-stage" id="previewStage">
-                <div class="paper-frame" id="paperFrame">
-                    <iframe id="previewIframe" title="CV Live Preview"></iframe>
-                </div>
+        </header>
+
+        <div id="cvBar" class="db-bar hidden">
+            <div class="db-group">
+                <span class="db-label">My CVs</span>
+                <select id="userCvSelect" class="control select" title="Select one of your saved CVs">
+                    <option value="">Unsaved draft</option>
+                </select>
+                <button id="newCvBtn" class="control btn" title="Save current JSON as a new CV">+ New CV</button>
+                <button id="saveCvBtn" class="control btn btn-accent" title="Save changes to selected CV (Ctrl+S)" disabled>Save CV</button>
+                <button id="renameCvBtn" class="control btn" title="Rename selected CV" disabled>Rename</button>
+                <button id="deleteCvBtn" class="control btn btn-danger" title="Delete selected CV" disabled>Delete</button>
             </div>
-        </section>
-    </main>
+        </div>
+
+        <main class="workspace" id="workspace">
+            <section class="pane pane-editor" id="editorPane">
+                <div class="pane-header">
+                    <span class="pane-title">CV JSON</span>
+                    <span id="cursorInfo" class="pane-meta">Ln 1, Col 1</span>
+                </div>
+                <div class="editor-shell">
+                    <pre id="lineNumbers" class="line-numbers" aria-hidden="true">1</pre>
+                    <textarea
+                        id="jsonEditor"
+                        class="json-editor"
+                        spellcheck="false"
+                        autocomplete="off"
+                        autocapitalize="off"
+                        placeholder="Paste or load CV JSON here..."
+                    ></textarea>
+                </div>
+                <div id="errorBar" class="error-bar hidden"></div>
+            </section>
+
+            <div id="splitter" class="splitter" title="Drag to resize"></div>
+
+            <section class="pane pane-preview" id="previewPane">
+                <div class="pane-header">
+                    <span class="pane-title">Live Preview</span>
+                    <div class="preview-controls">
+                        <button id="viewModeBtn" class="mini-btn" title="Toggle A4 paper vs Full width">A4 Paper</button>
+                        <button id="refreshBtn" class="mini-btn" title="Force re-render">Refresh</button>
+                    </div>
+                </div>
+                <div class="preview-stage" id="previewStage">
+                    <div class="paper-frame" id="paperFrame">
+                        <iframe id="previewIframe" title="CV Live Preview"></iframe>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
 
     <!-- LLM Tune Modal -->
     <div id="tuneModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tuneModalTitle">
@@ -120,30 +163,6 @@
                 <div class="modal-actions">
                     <button id="cancelTuneBtn" class="control btn">Cancel</button>
                     <button id="runTuneBtn" class="control btn btn-accent">Run Tuning</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- New User Modal -->
-    <div id="userModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
-        <div class="modal">
-            <div class="modal-header">
-                <h2 id="userModalTitle">Create User</h2>
-                <button id="closeUserModal" class="icon-btn" aria-label="Close">&times;</button>
-            </div>
-            <div class="modal-body">
-                <label class="field-label" for="newUserName">Name</label>
-                <input id="newUserName" class="text-input" type="text" placeholder="e.g. Jan Kowalski">
-
-                <label class="field-label" for="newUserEmail">Email</label>
-                <input id="newUserEmail" class="text-input" type="email" placeholder="e.g. jan@example.com">
-            </div>
-            <div class="modal-footer">
-                <span id="userModalStatus" class="tune-status"></span>
-                <div class="modal-actions">
-                    <button id="cancelUserBtn" class="control btn">Cancel</button>
-                    <button id="createUserSubmitBtn" class="control btn btn-accent">Create</button>
                 </div>
             </div>
         </div>
