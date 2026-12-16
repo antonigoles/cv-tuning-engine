@@ -56,8 +56,9 @@
             <div class="topbar-right">
                 <!-- Editor-only actions -->
                 <div id="editorActions" class="editor-actions hidden">
+                    <span id="saveStateBadge" class="badge badge-idle">Saved</span>
                     <span id="statusBadge" class="badge badge-idle">Ready</span>
-                    <button id="saveCvBtn" class="control btn btn-accent" type="button" title="Save CV (Ctrl+S)">Save</button>
+                    <button id="saveCvBtn" class="control btn btn-accent" type="button" title="Save immediately (Ctrl+S)">Save</button>
 
                     <div class="menu-wrapper" id="moreMenuWrapper">
                         <button
@@ -139,14 +140,17 @@
                 </div>
                 <div class="editor-shell">
                     <pre id="lineNumbers" class="line-numbers" aria-hidden="true">1</pre>
-                    <textarea
-                        id="jsonEditor"
-                        class="json-editor"
-                        spellcheck="false"
-                        autocomplete="off"
-                        autocapitalize="off"
-                        placeholder="Paste or edit CV JSON here..."
-                    ></textarea>
+                    <div class="editor-stage">
+                        <pre id="jsonHighlight" class="json-highlight" aria-hidden="true"><code id="jsonHighlightCode"></code></pre>
+                        <textarea
+                            id="jsonEditor"
+                            class="json-editor"
+                            spellcheck="false"
+                            autocomplete="off"
+                            autocapitalize="off"
+                            placeholder="Paste or edit CV JSON here..."
+                        ></textarea>
+                    </div>
                 </div>
                 <div id="errorBar" class="error-bar hidden"></div>
             </section>
@@ -187,6 +191,24 @@
                         placeholder="e.g. Backend Engineer 2026"
                         required
                     >
+
+                    <span class="field-label" style="margin-top: 8px;">Starting content</span>
+                    <div class="starter-options">
+                        <label class="starter-option">
+                            <input type="radio" name="cvStarterMode" value="blank" checked>
+                            <div class="starter-option-body">
+                                <div class="starter-option-title">Blank CV</div>
+                                <div class="starter-option-desc">Minimal empty structure ready for your own details.</div>
+                            </div>
+                        </label>
+                        <label class="starter-option">
+                            <input type="radio" name="cvStarterMode" value="example">
+                            <div class="starter-option-body">
+                                <div class="starter-option-title">Start from example (all tags)</div>
+                                <div class="starter-option-desc">Fake sample CV showcasing every supported section &amp; field (order, work, education, activities, additional, customHTML, RODOClause, iconUrl).</div>
+                            </div>
+                        </label>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <span id="createCvStatus" class="modal-status"></span>

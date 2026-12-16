@@ -403,6 +403,11 @@ body {
     color: var(--err);
 }
 
+.badge-warn {
+    background: rgba(251, 191, 36, 0.14);
+    color: var(--warn);
+}
+
 /* Dashboard View */
 .dashboard-view {
     flex: 1;
@@ -660,22 +665,82 @@ body {
     flex-shrink: 0;
 }
 
-.json-editor {
+.editor-stage {
+    position: relative;
     flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+}
+
+.json-highlight,
+.json-editor {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    margin: 0;
     padding: 12px 14px;
     border: none;
-    outline: none;
-    resize: none;
-    background: var(--bg);
-    color: var(--text);
     font-family: var(--mono);
     font-size: 13px;
     line-height: 1.5;
     tab-size: 4;
     white-space: pre;
     overflow: auto;
+    word-wrap: normal;
+}
+
+.json-highlight {
+    pointer-events: none;
+    color: var(--text);
+    background: transparent;
+    overflow: hidden;
+}
+
+.json-highlight code {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.json-editor {
+    outline: none;
+    resize: none;
+    background: transparent;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: #ffffff;
+}
+
+.json-editor::selection {
+    background: rgba(91, 140, 255, 0.32);
+}
+
+/* JSON syntax token palette */
+.tok-key {
+    color: #7dd3fc;
+}
+
+.tok-string {
+    color: #86efac;
+}
+
+.tok-number {
+    color: #fdba74;
+}
+
+.tok-boolean {
+    color: #c4b5fd;
+}
+
+.tok-null {
+    color: #fda4af;
+}
+
+.tok-punct {
+    color: #64748b;
 }
 
 .error-bar {
@@ -797,6 +862,53 @@ body {
 
 .text-input:focus {
     border-color: var(--accent);
+}
+
+.starter-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.starter-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+}
+
+.starter-option:hover {
+    border-color: #3d455c;
+    background: #141722;
+}
+
+.starter-option:has(input:checked) {
+    border-color: var(--accent);
+    background: rgba(91, 140, 255, 0.08);
+}
+
+.starter-option input[type="radio"] {
+    margin-top: 3px;
+    accent-color: var(--accent);
+    flex-shrink: 0;
+}
+
+.starter-option-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+}
+
+.starter-option-desc {
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--text-muted);
 }
 
 .modal-footer {

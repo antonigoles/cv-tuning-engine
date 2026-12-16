@@ -12,6 +12,7 @@ const backToListBtn = document.getElementById("backToListBtn");
 const activeCvTitle = document.getElementById("activeCvTitle");
 const dirtyDot = document.getElementById("dirtyDot");
 const editorActions = document.getElementById("editorActions");
+const saveStateBadge = document.getElementById("saveStateBadge");
 const statusBadge = document.getElementById("statusBadge");
 const saveCvBtn = document.getElementById("saveCvBtn");
 const moreMenuWrapper = document.getElementById("moreMenuWrapper");
@@ -45,6 +46,8 @@ const submitCreateCvBtn = document.getElementById("submitCreateCvBtn");
 // Editor & preview elements
 const editorView = document.getElementById("editorView");
 const editor = document.getElementById("jsonEditor");
+const jsonHighlight = document.getElementById("jsonHighlight");
+const jsonHighlightCode = document.getElementById("jsonHighlightCode");
 const lineNumbers = document.getElementById("lineNumbers");
 const errorBar = document.getElementById("errorBar");
 const cursorInfo = document.getElementById("cursorInfo");
@@ -60,49 +63,113 @@ const splitter = document.getElementById("splitter");
 const editorPane = document.getElementById("editorPane");
 const toast = document.getElementById("toast");
 
-function createStarterCV(user) {
-    const fullName = (user?.name || "Jan Kowalski").trim();
-    const parts = fullName.split(/\s+/);
-    const firstName = parts[0] || "Jan";
+function createBlankCV(user) {
+    const fullName = (user?.name || "").trim();
+    const parts = fullName ? fullName.split(/\s+/) : [];
+    const firstName = parts[0] || "Your Name";
     const lastName = parts.slice(1).join(" ") || "";
 
     return {
         name: firstName,
         lastName,
-        location: "Wrocław, Poland",
-        phone: "+48 000 000 000",
-        email: user?.email || "jan.kowalski@example.com",
-        summary: "Software Engineer passionate about clean architecture and scalable systems.",
+        location: "City, Country",
+        phone: "+00 000 000 000",
+        email: user?.email || "you@example.com",
+        summary: "",
+        workExperience: [],
+        education: [],
+        activities: [],
+        additional: []
+    };
+}
+
+function createFullExampleCV() {
+    return {
+        name: "Alex",
+        lastName: "Rivera",
+        location: "Berlin, Germany",
+        phone: "+49 30 1234 5678",
+        email: "alex.rivera@example.com",
+        summary: "Full-Stack Software Engineer with 5+ years of experience designing scalable APIs, distributed systems, and developer tools.",
+        order: [
+            "workExperience",
+            "education",
+            "activities",
+            "additional",
+            "customHTML",
+            "RODOClause"
+        ],
         workExperience: [
             {
-                company: "ACME CORP",
-                jobTitle: "Software Engineer",
-                location: "Wrocław, Poland",
-                date: "2024 - Now",
+                company: "NORTHSTAR CLOUD",
+                jobTitle: "Senior Software Engineer",
+                location: "Berlin, Germany",
+                date: "Mar 2023 - Present",
+                iconUrl: "",
                 bulletPoints: [
-                    "Designed and maintained backend REST APIs in TypeScript and Deno.",
-                    "Improved build and deployment reliability across core services."
+                    "Architected a multi-tenant REST API serving 2M+ daily requests with 99.95% uptime.",
+                    "Reduced PostgreSQL p95 query latency by 62% through indexing and query refactoring.",
+                    "Mentored 4 junior engineers and led weekly architecture design reviews."
+                ]
+            },
+            {
+                company: "PIXELFORGE LABS",
+                jobTitle: "Software Engineer",
+                location: "Remote",
+                date: "Jul 2020 - Feb 2023",
+                iconUrl: "",
+                bulletPoints: [
+                    "Built real-time collaborative document preview features using TypeScript and WebSockets.",
+                    "Automated CI/CD pipelines with Docker, cutting deployment time from 25 min to 3 min."
                 ]
             }
         ],
         education: [
             {
-                schoolName: "UNIVERSITY OF WROCŁAW",
-                degree: "Bachelor of Engineering",
-                location: "Wrocław, Poland",
-                date: "2020 - 2024",
-                description: "Computer Science"
+                schoolName: "TECHNICAL UNIVERSITY OF EXAMPLE",
+                degree: "B.Sc. in Computer Science",
+                location: "Berlin, Germany",
+                date: "Oct 2016 - Jun 2020",
+                description: "Focus on Distributed Systems, Databases, and Compilers.",
+                iconUrl: ""
             }
         ],
-        activities: [],
+        activities: [
+            {
+                title: "OPEN SOURCE COLLECTIVE",
+                subtitle: "Core Maintainer",
+                location: "Remote",
+                date: "2021 - Present",
+                description: "Maintain a TypeScript CLI toolkit with 1.8k+ GitHub stars and review community pull requests.",
+                iconUrl: ""
+            }
+        ],
         additional: [
             {
                 title: "Technical Skills",
-                content: "TypeScript, Deno, Node.js, PostgreSQL, Docker, Git"
+                content: "TypeScript, Deno, Node.js, Go, PostgreSQL, Redis, Docker, Kubernetes, REST APIs, GraphQL, Git, Linux"
+            },
+            {
+                title: "Languages",
+                content: "English (Fluent), German (Intermediate)"
+            },
+            {
+                title: "Certifications",
+                content: "Certified Kubernetes Application Developer (CKAD)"
             }
-        ]
+        ],
+        customHTML: {
+            title: "Portfolio & Links",
+            html: "<p><strong>GitHub:</strong> https://github.com/alex-rivera &nbsp;|&nbsp; <strong>Website:</strong> https://alexrivera.dev</p>"
+        },
+        RODOClause: {
+            companyName: "Example Corp",
+            pattern: "I agree to the processing of personal data provided in this document for realising the recruitment process by {%COMPANY_NAME%}."
+        }
     };
 }
+
+const AUTO_SAVE_DELAY_MS = 2000;
 
 let authEnabled = false;
 let currentUser = null;
@@ -110,8 +177,10 @@ let currentView = "dashboard"; // "dashboard" | "editor"
 let userCvs = [];
 let activeCv = null; // { id, title, data, createdAt, updatedAt }
 let isDirty = false;
+let isSaving = false;
 
 let renderTimer = null;
+let autoSaveTimer = null;
 let activeController = null;
 let toastTimer = null;
 let isFullWidth = false;
@@ -125,9 +194,36 @@ function setStatus(text, kind) {
     statusBadge.className = `badge badge-${kind}`;
 }
 
+function setSaveState(text, kind) {
+    saveStateBadge.textContent = text;
+    saveStateBadge.className = `badge badge-${kind}`;
+}
+
+function clearAutoSaveTimer() {
+    if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+    }
+}
+
 function setDirty(dirty) {
     isDirty = dirty;
     dirtyDot.classList.toggle("hidden", !dirty);
+    if (!dirty && currentUser && activeCv?.id) {
+        setSaveState("Saved", "ok");
+    }
+}
+
+function scheduleAutoSave() {
+    clearAutoSaveTimer();
+    if (!currentUser || !activeCv?.id) return;
+
+    setSaveState("Unsaved", "warn");
+    autoSaveTimer = setTimeout(async () => {
+        autoSaveTimer = null;
+        if (!isDirty || !currentUser || !activeCv?.id) return;
+        await saveCurrentCv({ silent: true });
+    }, AUTO_SAVE_DELAY_MS);
 }
 
 function showError(message) {
@@ -195,6 +291,7 @@ document.addEventListener("keydown", (e) => {
 // ========================
 
 function showDashboardView(updateHash = true) {
+    clearAutoSaveTimer();
     currentView = "dashboard";
     activeCv = null;
     setDirty(false);
@@ -212,6 +309,7 @@ function showDashboardView(updateHash = true) {
 }
 
 function showEditorView(cvRecord, updateHash = true) {
+    clearAutoSaveTimer();
     currentView = "editor";
     activeCv = cvRecord;
     activeCvTitle.textContent = cvRecord ? cvRecord.title : "Untitled CV";
@@ -225,10 +323,14 @@ function showEditorView(cvRecord, updateHash = true) {
     editorView.classList.remove("hidden");
 
     const hasDbCv = Boolean(currentUser && cvRecord?.id);
+    saveStateBadge.classList.toggle("hidden", !hasDbCv);
     saveCvBtn.classList.toggle("hidden", !hasDbCv);
     renameCvMenuBtn.classList.toggle("hidden", !hasDbCv);
     deleteCvMenuBtn.classList.toggle("hidden", !hasDbCv);
     backToListBtn.classList.toggle("hidden", !currentUser);
+    if (hasDbCv) {
+        setSaveState("Saved", "ok");
+    }
 
     if (cvRecord) {
         setEditorValue(cvRecord.data, true);
@@ -397,12 +499,18 @@ createCvForm.addEventListener("submit", async (e) => {
     submitCreateCvBtn.disabled = true;
 
     try {
+        const modeInput = createCvForm.querySelector('input[name="cvStarterMode"]:checked');
+        const starterMode = modeInput ? modeInput.value : "blank";
+        const initialData = starterMode === "example"
+            ? createFullExampleCV()
+            : createBlankCV(currentUser);
+
         const res = await apiFetch("/api/me/cvs", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 title,
-                data: createStarterCV(currentUser)
+                data: initialData
             })
         });
         if (res.status === 401) {
@@ -430,19 +538,29 @@ createCvForm.addEventListener("submit", async (e) => {
 // CV Save / Rename / Delete
 // ========================
 
-async function saveCurrentCv() {
-    if (!currentUser || !activeCv?.id) return;
+async function saveCurrentCv(options = {}) {
+    const { silent = false } = options;
+    if (!currentUser || !activeCv?.id || isSaving) return;
+    clearAutoSaveTimer();
+
     let parsed;
     try {
         parsed = parseEditorJson();
     } catch (err) {
-        showError(`Fix JSON before saving: ${err.message}`);
+        setSaveState("Invalid JSON", "error");
+        if (!silent) {
+            showError(`Fix JSON before saving: ${err.message}`);
+        }
         return;
     }
 
+    isSaving = true;
     saveCvBtn.disabled = true;
+    setSaveState("Saving...", "loading");
+    const cvIdBeingSaved = activeCv.id;
+
     try {
-        const res = await apiFetch(`/api/me/cvs/${encodeURIComponent(activeCv.id)}`, {
+        const res = await apiFetch(`/api/me/cvs/${encodeURIComponent(cvIdBeingSaved)}`, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ data: parsed })
@@ -453,15 +571,28 @@ async function saveCurrentCv() {
         }
         const body = await res.json();
         if (!res.ok) {
-            showError(body.error || "Failed to save CV");
+            setSaveState("Save failed", "error");
+            if (!silent) showError(body.error || "Failed to save CV");
             return;
         }
-        activeCv = body.cv;
-        const idx = userCvs.findIndex((c) => c.id === activeCv.id);
-        if (idx >= 0) userCvs[idx] = activeCv;
-        setDirty(false);
-        showToast(`Saved "${activeCv.title}"`);
+        if (activeCv?.id === cvIdBeingSaved) {
+            activeCv = body.cv;
+        }
+        const idx = userCvs.findIndex((c) => c.id === cvIdBeingSaved);
+        if (idx >= 0) userCvs[idx] = body.cv;
+
+        // Only clear dirty if user didn't type again while save was in flight
+        if (!autoSaveTimer) {
+            setDirty(false);
+        }
+        if (!silent) {
+            showToast(`Saved "${body.cv.title}"`);
+        }
+    } catch (err) {
+        setSaveState("Save failed", "error");
+        if (!silent) showError(`Save failed: ${err.message}`);
     } finally {
+        isSaving = false;
         saveCvBtn.disabled = false;
     }
 }
@@ -578,7 +709,7 @@ async function enterAppAsUser(user) {
     } else {
         // Fallback mode when running without DB/auth
         userMenu.classList.add("hidden");
-        showEditorView({ id: null, title: "Local Draft", data: createStarterCV(null) }, false);
+        showEditorView({ id: null, title: "Local Draft", data: createFullExampleCV() }, false);
     }
 }
 
@@ -624,6 +755,50 @@ signOutBtn.addEventListener("click", async () => {
 // Editor & Live Preview
 // ========================
 
+function escapeHtml(str) {
+    return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+}
+
+function highlightJson(text) {
+    const escaped = escapeHtml(text);
+    const tokenRegex = /("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"&]|&(?:amp|lt|gt);)*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|[{}\[\]:,])/g;
+
+    const highlighted = escaped.replace(tokenRegex, (match, _group, isKeyColon) => {
+        if (match.startsWith('"')) {
+            if (isKeyColon) {
+                const colonIdx = match.lastIndexOf(":");
+                const keyPart = match.slice(0, colonIdx);
+                const colonPart = match.slice(colonIdx);
+                return `<span class="tok-key">${keyPart}</span><span class="tok-punct">${colonPart}</span>`;
+            }
+            return `<span class="tok-string">${match}</span>`;
+        }
+        if (match === "true" || match === "false") {
+            return `<span class="tok-boolean">${match}</span>`;
+        }
+        if (match === "null") {
+            return `<span class="tok-null">${match}</span>`;
+        }
+        if (/^[{}\[\]:,]$/.test(match)) {
+            return `<span class="tok-punct">${match}</span>`;
+        }
+        return `<span class="tok-number">${match}</span>`;
+    });
+
+    // Trailing newline ensures the <pre> height matches <textarea> when ending with \n
+    return highlighted.endsWith("\n") ? highlighted + " " : highlighted;
+}
+
+function syncHighlightAndScroll() {
+    jsonHighlightCode.innerHTML = highlightJson(editor.value);
+    jsonHighlight.scrollTop = editor.scrollTop;
+    jsonHighlight.scrollLeft = editor.scrollLeft;
+    lineNumbers.scrollTop = editor.scrollTop;
+}
+
 function updateLineNumbers() {
     const lines = editor.value.split("\n").length;
     let nums = "";
@@ -648,6 +823,7 @@ function setEditorValue(objOrString, triggerRender = true) {
         ? objOrString
         : JSON.stringify(objOrString, null, 4);
     updateLineNumbers();
+    syncHighlightAndScroll();
     updateCursorInfo();
     if (triggerRender) {
         renderNow();
@@ -733,12 +909,16 @@ function scheduleRender() {
 
 editor.addEventListener("input", () => {
     updateLineNumbers();
+    syncHighlightAndScroll();
     updateCursorInfo();
     setDirty(true);
     scheduleRender();
+    scheduleAutoSave();
 });
 
 editor.addEventListener("scroll", () => {
+    jsonHighlight.scrollTop = editor.scrollTop;
+    jsonHighlight.scrollLeft = editor.scrollLeft;
     lineNumbers.scrollTop = editor.scrollTop;
 });
 
@@ -754,9 +934,11 @@ editor.addEventListener("keydown", (e) => {
         editor.value = val.slice(0, start) + "    " + val.slice(end);
         editor.selectionStart = editor.selectionEnd = start + 4;
         updateLineNumbers();
+        syncHighlightAndScroll();
         updateCursorInfo();
         setDirty(true);
         scheduleRender();
+        scheduleAutoSave();
     }
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
@@ -778,6 +960,7 @@ function formatJson() {
         const parsed = parseEditorJson();
         setEditorValue(parsed, true);
         setDirty(true);
+        scheduleAutoSave();
         showToast("JSON formatted");
     } catch (err) {
         showError(`Cannot format invalid JSON: ${err.message}`);
@@ -811,6 +994,7 @@ fileInput.addEventListener("change", async (e) => {
         const parsed = JSON.parse(text);
         setEditorValue(parsed, true);
         setDirty(true);
+        scheduleAutoSave();
         showToast(`Imported ${file.name}`);
     } catch (err) {
         showError(`Invalid JSON file: ${err.message}`);
