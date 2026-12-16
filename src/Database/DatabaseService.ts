@@ -24,6 +24,10 @@ class DatabaseService implements Queryable {
         this.pool = new Pool({ connectionString: url });
     }
 
+    public getPool(): InstanceType<typeof Pool> {
+        return this.pool;
+    }
+
     public async query<T = Record<string, any>>(
         text: string,
         params?: unknown[],
@@ -35,21 +39,29 @@ class DatabaseService implements Queryable {
         };
     }
 
-    public async initSchema(): Promise<void> {
+    /**
+     * Ensures the application-specific `cvs` table exists and references
+     * Better Auth's `"user"(id)` table (TEXT primary key).
+     * Must be called AFTER Better Auth migrations have created `"user"`.
+     */
+    public async initAppSchema(): Promise<void> {
         await this.query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
-        await this.query(`
-            CREATE TABLE IF NOT EXISTS users (
-                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                email TEXT NOT NULL UNIQUE,
-                name TEXT NOT NULL,
-                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            );
-        `);
+
+        // If a legacy `cvs` table from pre-auth setup exists with UUID user_id, migrate cleanly
+        const legacyCheck = await this.query<{ data_type: string }>(
+            `SELECT data_type
+             FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'cvs' AND column_name = 'user_id'`,
+        );
+        if (legacyCheck.rows[0]?.data_type === "uuid") {
+            await this.query(`DROP TABLE IF EXISTS cvs CASCADE;`);
+            await this.query(`DROP TABLE IF EXISTS users CASCADE;`);
+        }
+
         await this.query(`
             CREATE TABLE IF NOT EXISTS cvs (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
                 title TEXT NOT NULL,
                 data JSONB NOT NULL,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

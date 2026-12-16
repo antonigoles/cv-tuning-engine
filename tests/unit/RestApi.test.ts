@@ -5,80 +5,42 @@ import CVFactory from "../../src/CV/CVFactory.ts";
 import Advert from "../../src/Tuning/Advert.ts";
 import {
     CreateCVInput,
-    CreateUserInput,
     CVRecord,
-    DuplicateEmailError,
     ICVRepository,
-    IUserRepository,
     UpdateCVInput,
-    UpdateUserInput,
-    UserRecord,
 } from "../../src/Database/types.ts";
+import { AuthSession, IAuthService } from "../../src/Auth/AuthService.ts";
 
-class InMemoryUserRepository implements IUserRepository {
-    private users = new Map<string, UserRecord>();
-    constructor(private onDeleteUser?: (userId: string) => void) {}
+class StubAuthService implements IAuthService {
+    private sessions = new Map<string, AuthSession>();
+    constructor(private googleEnabled = false) {}
 
-    async list(): Promise<UserRecord[]> {
-        return Array.from(this.users.values());
+    registerToken(token: string, session: AuthSession): void {
+        this.sessions.set(token, session);
     }
-    async findById(id: string): Promise<UserRecord | null> {
-        return this.users.get(id) ?? null;
+
+    isGoogleEnabled(): boolean {
+        return this.googleEnabled;
     }
-    async findByEmail(email: string): Promise<UserRecord | null> {
-        const lower = email.toLowerCase();
-        for (const u of this.users.values()) {
-            if (u.email.toLowerCase() === lower) return u;
-        }
-        return null;
+
+    async handleRequest(_request: Request): Promise<Response> {
+        return new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+        });
     }
-    async create(input: CreateUserInput): Promise<UserRecord> {
-        if (await this.findByEmail(input.email)) {
-            throw new DuplicateEmailError(input.email);
-        }
-        const now = new Date().toISOString();
-        const user: UserRecord = {
-            id: crypto.randomUUID(),
-            email: input.email,
-            name: input.name,
-            createdAt: now,
-            updatedAt: now,
-        };
-        this.users.set(user.id, user);
-        return user;
-    }
-    async update(id: string, input: UpdateUserInput): Promise<UserRecord | null> {
-        const existing = this.users.get(id);
-        if (!existing) return null;
-        if (input.email && input.email.toLowerCase() !== existing.email.toLowerCase()) {
-            if (await this.findByEmail(input.email)) {
-                throw new DuplicateEmailError(input.email);
-            }
-        }
-        const updated: UserRecord = {
-            ...existing,
-            email: input.email ?? existing.email,
-            name: input.name ?? existing.name,
-            updatedAt: new Date().toISOString(),
-        };
-        this.users.set(id, updated);
-        return updated;
-    }
-    async delete(id: string): Promise<boolean> {
-        const existed = this.users.delete(id);
-        if (existed) this.onDeleteUser?.(id);
-        return existed;
+
+    async getSession(headers: Headers): Promise<AuthSession | null> {
+        const cookie = headers.get("cookie") ?? "";
+        const match = cookie.match(/test_session=([^;]+)/);
+        if (!match) return null;
+        return this.sessions.get(match[1]) ?? null;
     }
 }
 
 class InMemoryCVRepository implements ICVRepository {
     private cvs = new Map<string, CVRecord>();
 
-    deleteByUserId(userId: string): void {
-        for (const [id, cv] of this.cvs.entries()) {
-            if (cv.userId === userId) this.cvs.delete(id);
-        }
-    }
     async listByUserId(userId: string): Promise<CVRecord[]> {
         return Array.from(this.cvs.values()).filter((c) => c.userId === userId);
     }
@@ -178,11 +140,20 @@ async function createTestContext() {
 
     const tuneCalls: Array<{ cvName: string; advertText: string | null }> = [];
     const cvRepository = new InMemoryCVRepository();
-    const userRepository = new InMemoryUserRepository((uid) => cvRepository.deleteByUserId(uid));
+    const authService = new StubAuthService(true);
+    authService.registerToken("alice-token", {
+        user: { id: "user_alice", email: "alice@example.com", name: "Alice" },
+        session: { id: "sess_alice", expiresAt: new Date(Date.now() + 3600_000).toISOString() },
+    });
+    authService.registerToken("bob-token", {
+        user: { id: "user_bob", email: "bob@example.com", name: "Bob" },
+        session: { id: "sess_bob", expiresAt: new Date(Date.now() + 3600_000).toISOString() },
+    });
+
     const server = Server.create(0, {
         exportsDir: tempExportsDir,
         assetsDir: tempAssetsDir,
-        userRepository,
+        authService,
         cvRepository,
         dbHealthCheck: async () => true,
         tuningServiceFactory: () => ({
@@ -498,52 +469,40 @@ Deno.test("Static UI files are served on /, /styles.css, /app.js", async () => {
     }
 });
 
-Deno.test("Users CRUD and multiple CVs per user stored in DB", async () => {
+Deno.test("Session-authenticated /api/me and /api/me/cvs with user isolation", async () => {
     const { req, cleanup } = await createTestContext();
+    const aliceCookie = { Cookie: "test_session=alice-token" };
+    const bobCookie = { Cookie: "test_session=bob-token" };
     try {
-        // Create user
-        const createUserRes = await req("/api/users", {
+        // Providers endpoint
+        const provRes = await req("/api/auth/providers");
+        assertEquals(provRes.status, 200);
+        const prov = await provRes.json();
+        assertEquals(prov.authEnabled, true);
+        assertEquals(prov.google, true);
+
+        // Unauthenticated requests -> 401
+        assertEquals((await req("/api/me")).status, 401);
+        assertEquals((await req("/api/me/cvs")).status, 401);
+
+        // Authenticated /api/me returns current user
+        const meRes = await req("/api/me", { headers: aliceCookie });
+        assertEquals(meRes.status, 200);
+        const me = await meRes.json();
+        assertEquals(me.user.email, "alice@example.com");
+
+        // Alice creates multiple CVs
+        const cv1Res = await req("/api/me/cvs", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: "antoni@example.com", name: "Antoni" }),
-        });
-        assertEquals(createUserRes.status, 201);
-        const { user } = await createUserRes.json();
-        assertEquals(user.email, "antoni@example.com");
-
-        // Duplicate email -> 409
-        const dupRes = await req("/api/users", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: "ANTONI@example.com", name: "Other" }),
-        });
-        assertEquals(dupRes.status, 409);
-
-        // Invalid UUID -> 400
-        const badUuidRes = await req("/api/users/not-a-uuid");
-        assertEquals(badUuidRes.status, 400);
-
-        // Update user
-        const updUserRes = await req(`/api/users/${user.id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: "Antoni Goles" }),
-        });
-        assertEquals(updUserRes.status, 200);
-        assertEquals((await updUserRes.json()).user.name, "Antoni Goles");
-
-        // Create multiple CVs for the same user
-        const cv1Res = await req(`/api/users/${user.id}/cvs`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { ...aliceCookie, "Content-Type": "application/json" },
             body: JSON.stringify({ title: "Backend CV", data: sampleCV }),
         });
         assertEquals(cv1Res.status, 201);
         const { cv: cv1 } = await cv1Res.json();
 
-        const cv2Res = await req(`/api/users/${user.id}/cvs`, {
+        const cv2Res = await req("/api/me/cvs", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { ...aliceCookie, "Content-Type": "application/json" },
             body: JSON.stringify({
                 title: "Systems CV",
                 data: { ...sampleCV, summary: "Systems Engineer" },
@@ -552,30 +511,45 @@ Deno.test("Users CRUD and multiple CVs per user stored in DB", async () => {
         assertEquals(cv2Res.status, 201);
         const { cv: cv2 } = await cv2Res.json();
 
-        // List CVs for user -> 2 CVs
-        const listRes = await req(`/api/users/${user.id}/cvs`);
-        assertEquals(listRes.status, 200);
-        const { cvs } = await listRes.json();
-        assertEquals(cvs.length, 2);
+        // Alice sees 2 CVs; Bob sees 0 CVs
+        const aliceList = await (await req("/api/me/cvs", { headers: aliceCookie })).json();
+        assertEquals(aliceList.cvs.length, 2);
 
-        // Render stored CV to HTML
-        const htmlRes = await req(`/api/users/${user.id}/cvs/${cv1.id}/html`);
+        const bobList = await (await req("/api/me/cvs", { headers: bobCookie })).json();
+        assertEquals(bobList.cvs.length, 0);
+
+        // Bob CANNOT access, update, or delete Alice's CV
+        assertEquals((await req(`/api/me/cvs/${cv1.id}`, { headers: bobCookie })).status, 404);
+        assertEquals(
+            (await req(`/api/me/cvs/${cv1.id}`, {
+                method: "PUT",
+                headers: { ...bobCookie, "Content-Type": "application/json" },
+                body: JSON.stringify({ title: "Hacked" }),
+            })).status,
+            404,
+        );
+        assertEquals(
+            (await req(`/api/me/cvs/${cv1.id}`, { method: "DELETE", headers: bobCookie })).status,
+            404,
+        );
+
+        // Alice renders her stored CV to HTML
+        const htmlRes = await req(`/api/me/cvs/${cv1.id}/html`, { headers: aliceCookie });
         assertEquals(htmlRes.status, 200);
         assert((await htmlRes.text()).includes("Acme Corp"), "stored CV HTML should contain company");
 
-        // Update stored CV
-        const updCvRes = await req(`/api/users/${user.id}/cvs/${cv1.id}`, {
+        // Alice updates & tunes her CV saving as a 3rd CV
+        const updRes = await req(`/api/me/cvs/${cv1.id}`, {
             method: "PUT",
-            headers: { "Content-Type": "application/json" },
+            headers: { ...aliceCookie, "Content-Type": "application/json" },
             body: JSON.stringify({ title: "Backend CV v2" }),
         });
-        assertEquals(updCvRes.status, 200);
-        assertEquals((await updCvRes.json()).cv.title, "Backend CV v2");
+        assertEquals(updRes.status, 200);
+        assertEquals((await updRes.json()).cv.title, "Backend CV v2");
 
-        // Tune stored CV and save as a 3rd CV for the user
-        const tuneRes = await req(`/api/users/${user.id}/cvs/${cv1.id}/tune`, {
+        const tuneRes = await req(`/api/me/cvs/${cv1.id}/tune`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { ...aliceCookie, "Content-Type": "application/json" },
             body: JSON.stringify({
                 advert: "Rust & Deno Engineer",
                 saveAsNew: true,
@@ -587,19 +561,15 @@ Deno.test("Users CRUD and multiple CVs per user stored in DB", async () => {
         assertEquals(tuned.record.title, "Backend CV (Rust/Deno)");
         assert(tuned.record.id !== cv1.id, "saveAsNew should create a distinct CV record");
 
-        const listAfterTune = await (await req(`/api/users/${user.id}/cvs`)).json();
+        const listAfterTune = await (await req("/api/me/cvs", { headers: aliceCookie })).json();
         assertEquals(listAfterTune.cvs.length, 3);
 
-        // Delete one CV
-        const delCvRes = await req(`/api/users/${user.id}/cvs/${cv2.id}`, { method: "DELETE" });
-        assertEquals(delCvRes.status, 200);
-
-        // Delete user (cascades remaining CVs)
-        const delUserRes = await req(`/api/users/${user.id}`, { method: "DELETE" });
-        assertEquals(delUserRes.status, 200);
-
-        const missingUserRes = await req(`/api/users/${user.id}`);
-        assertEquals(missingUserRes.status, 404);
+        // Alice deletes cv2
+        const delRes = await req(`/api/me/cvs/${cv2.id}`, {
+            method: "DELETE",
+            headers: aliceCookie,
+        });
+        assertEquals(delRes.status, 200);
     } finally {
         await cleanup();
     }

@@ -5,21 +5,29 @@ class Server {
     private port: number;
     private app: Application;
     private router: Router;
+    private deps: ApiDependencies;
 
     private constructor(port: number, deps: ApiDependencies = {}) {
         this.port = port;
+        this.deps = deps;
         this.app = new Application();
         this.router = createApiRouter(deps);
 
         this.configureMiddleware();
+        this.configureAuthHandler();
         this.configureRoutes();
         this.configureStaticUI();
     }
 
     private configureMiddleware(): void {
-        // CORS headers + preflight support
+        // CORS headers (supports credentials/cookies for auth sessions)
         this.app.use(async (ctx, next) => {
-            ctx.response.headers.set("Access-Control-Allow-Origin", "*");
+            const origin = ctx.request.headers.get("origin");
+            ctx.response.headers.set("Access-Control-Allow-Origin", origin ?? "*");
+            if (origin) {
+                ctx.response.headers.set("Access-Control-Allow-Credentials", "true");
+                ctx.response.headers.set("Vary", "Origin");
+            }
             ctx.response.headers.set(
                 "Access-Control-Allow-Methods",
                 "GET, POST, PUT, DELETE, OPTIONS",
@@ -59,6 +67,48 @@ class Server {
                     details: message,
                 };
             }
+        });
+    }
+
+    private configureAuthHandler(): void {
+        const authService = this.deps.authService;
+        if (!authService) return;
+
+        // Forward all /api/auth/* requests (except /api/auth/providers) to Better Auth
+        this.app.use(async (ctx, next) => {
+            const pathname = ctx.request.url.pathname;
+            if (!pathname.startsWith("/api/auth/") || pathname === "/api/auth/providers") {
+                await next();
+                return;
+            }
+
+            const method = ctx.request.method;
+            const headers = new Headers(ctx.request.headers);
+            let body: BodyInit | undefined = undefined;
+            if (method !== "GET" && method !== "HEAD") {
+                body = await ctx.request.body.arrayBuffer();
+            }
+
+            const webReq = new Request(ctx.request.url.toString(), {
+                method,
+                headers,
+                body,
+            });
+
+            const authRes = await authService.handleRequest(webReq);
+
+            ctx.response.status = authRes.status;
+            // Preserve all headers including multiple Set-Cookie headers
+            authRes.headers.forEach((value, key) => {
+                if (key.toLowerCase() === "set-cookie") {
+                    ctx.response.headers.append("set-cookie", value);
+                } else {
+                    ctx.response.headers.set(key, value);
+                }
+            });
+
+            const resBytes = new Uint8Array(await authRes.arrayBuffer());
+            ctx.response.body = resBytes.length > 0 ? resBytes : null;
         });
     }
 

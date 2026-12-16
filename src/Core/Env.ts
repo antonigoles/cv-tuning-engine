@@ -32,6 +32,25 @@ class Env {
     public static getDatabaseURL(): string | null {
         return Deno.env.get('DATABASE_URL') ?? null;
     }
+
+    public static getAuthSecret(): string {
+        return Deno.env.get('BETTER_AUTH_SECRET') ?? 'dev-only-change-me-in-production-32-chars-min';
+    }
+
+    public static getAuthBaseURL(): string {
+        const port = Deno.env.get('PORT') ?? '8080';
+        return Deno.env.get('BETTER_AUTH_URL') ?? `http://localhost:${port}`;
+    }
+
+    public static getGoogleClientId(): string | null {
+        const val = Deno.env.get('GOOGLE_CLIENT_ID')?.trim();
+        return val ? val : null;
+    }
+
+    public static getGoogleClientSecret(): string | null {
+        const val = Deno.env.get('GOOGLE_CLIENT_SECRET')?.trim();
+        return val ? val : null;
+    }
 }
 
 export default Env;

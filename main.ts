@@ -6,8 +6,8 @@ import TuningService from "./src/Tuning/TuningService.ts";
 import Server from "./src/Api/server.ts";
 import Env from "./src/Core/Env.ts";
 import DatabaseService from "./src/Database/DatabaseService.ts";
-import UserRepository from "./src/Database/UserRepository.ts";
 import CVRepository from "./src/Database/CVRepository.ts";
+import BetterAuthService from "./src/Auth/AuthService.ts";
 
 function IncorrectUsage(message: string) {
     console.error(`Incorrect usage: ${message}`);
@@ -38,15 +38,19 @@ if (flags["server"]) {
     if (dbUrl) {
         const db = new DatabaseService(dbUrl);
         await db.waitForConnection();
-        await db.initSchema();
-        console.log("Connected to PostgreSQL and verified schema.");
+        const authService = new BetterAuthService(db);
+        await authService.init();
+        await db.initAppSchema();
+        console.log(
+            `Connected to PostgreSQL, Better Auth ready (Google OAuth: ${authService.isGoogleEnabled() ? "enabled" : "disabled"}).`,
+        );
         deps = {
-            userRepository: new UserRepository(db),
+            authService,
             cvRepository: new CVRepository(db),
             dbHealthCheck: () => db.healthCheck(),
         };
     } else {
-        console.log("DATABASE_URL not set; running without database storage.");
+        console.log("DATABASE_URL not set; running without database storage or authentication.");
     }
 
     const server = Server.create(port, deps);
