@@ -1,45 +1,42 @@
-# CV Tuning engine
+# CV Tuning Engine
 
-Troll le ATS systems epic style
+Web application and REST API for authoring, previewing, and tailoring resumes stored as structured JSON.
 
-## How to run from scratch (linux only)
+## What it does
+- **Live JSON-to-HTML CV editor** with syntax highlighting, real-time preview, custom fonts, line/letter spacing, print-to-PDF, and 2-second auto-save.
+- **Google OAuth & PostgreSQL storage** (via Better Auth) — each user manages their own CVs (create, edit, clone, rename, delete) and compressed WebP images with public URLs.
+- **Per-user limits** stored in PostgreSQL (default: 20 CVs, 20k chars/CV, 8 MB/file, 20 MB total image storage).
+- **Generate prompt for AI** — builds a ready-to-paste prompt from a job advert with 4 tailoring aggressiveness levels and optional target-language translation.
 
-### A. With GPT
->omgegalul
+## Quick start (Docker Compose)
 
+1. Copy `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
 
-### B. With OLLAMA (epic)
+2. Configure required values in `.env`:
+   - `BETTER_AUTH_SECRET` — random 32+ character string
+   - `BETTER_AUTH_URL` — public app URL (default `http://localhost:8080`)
+   - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` — OAuth 2.0 Web Client credentials from Google Cloud / Firebase Console  
+     *(add `http://localhost:8080/api/auth/callback/google` to **Authorized redirect URIs** and `http://localhost:8080` to **Authorized JavaScript origins**)*
+   - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`
 
->Note: Default model runs well on 12GB RTX 3060
+3. Build and start the stack (app + PostgreSQL):
+   ```bash
+   docker compose up -d --build
+   ```
 
-**0.** Create `.env` file in project directory with variables from `.env.example`
-```
-EXPORTS_FOLDER_PATH= 
-ASSETS_FOLDER_PATH=
-OPEN_AI_TOKEN=
-OLLAMA_URL=http://localhost:11434 # This value should be universal
-LOCAL_MODEL=qwen3:14b-q4_K_M # this model might actually be a little big too big for a single mid tier gpu
-```
+4. Open `http://localhost:8080`.
 
-**1.** Install ollama cli from https://ollama.com/ 
+## Local development (Deno)
 
-**2.** Install `gemma3:4b` model in ollama 
-```
-ollama run gemma3:4b
-```
-**3.** Install deno from https://deno.com/
-
-**4.** Run with `deno --allow-all main.ts`
-
-Example usage:
+Requires [Deno](https://deno.com/) 2.3+.
 
 ```bash
-deno --allow-all main.ts \
-    --tune-json=./assets/my_base_cv.json \
-    --with-advert=./assets/advert.txt \
-    --out=./exports/result.html \
+# Run server with auto-reload
+deno run --watch --allow-all main.ts --server
+
+# Run unit tests
+deno test --allow-all tests/unit/RestApi.test.ts
 ```
-
-
-
-
