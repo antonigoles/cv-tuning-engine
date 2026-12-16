@@ -9,8 +9,15 @@ import PromptBuilderService, { isValidPromptAggression } from "../Tuning/PromptB
 import Advert from "../Tuning/Advert.ts";
 import LLMStructureFixerService from "../LLMCommunication/LLMStructureFixerService.ts";
 import Env from "../Core/Env.ts";
-import { ICVRepository } from "../Database/types.ts";
+import {
+    DEFAULT_USER_LIMITS,
+    ICVRepository,
+    IImageRepository,
+    IUserLimitsRepository,
+    UserLimitsRecord,
+} from "../Database/types.ts";
 import { AuthSession, IAuthService } from "../Auth/AuthService.ts";
+import ImageProcessingService, { ImageResizePreset } from "../Images/ImageProcessingService.ts";
 
 export interface ApiDependencies {
     importService?: ImportService;
@@ -20,6 +27,9 @@ export interface ApiDependencies {
     exportsDir?: string;
     assetsDir?: string;
     cvRepository?: ICVRepository;
+    limitsRepository?: IUserLimitsRepository;
+    imageRepository?: IImageRepository;
+    imageFetcher?: (url: string, maxBytes: number) => Promise<{ bytes: Uint8Array; filename: string }>;
     authService?: IAuthService;
     dbHealthCheck?: () => Promise<boolean>;
 }
@@ -148,7 +158,43 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
     const exportsDir = resolveExportsDir(deps.exportsDir);
     const assetsDir = resolveAssetsDir(deps.assetsDir);
     const cvRepo = deps.cvRepository;
+    const limitsRepo = deps.limitsRepository;
+    const imageRepo = deps.imageRepository;
+    const imageFetcher = deps.imageFetcher ?? ImageProcessingService.fetchImageFromUrl;
     const authService = deps.authService;
+
+    async function getLimitsForUser(userId: string): Promise<UserLimitsRecord> {
+        if (limitsRepo) {
+            return await limitsRepo.getOrCreateForUser(userId);
+        }
+        return {
+            userId,
+            ...DEFAULT_USER_LIMITS,
+            updatedAt: new Date().toISOString(),
+        };
+    }
+
+    function assertCvSizeWithinLimit(cvData: Record<string, any>, limits: UserLimitsRecord): void {
+        const serializedLength = JSON.stringify(cvData).length;
+        if (serializedLength > limits.maxCvChars) {
+            throw new HttpError(
+                413,
+                `CV exceeds the maximum size limit of ${limits.maxCvChars.toLocaleString()} characters (current: ${serializedLength.toLocaleString()}).`,
+            );
+        }
+    }
+
+    function parseImagePreset(raw: unknown): ImageResizePreset {
+        if (raw === "jobIcon" || raw === "avatar" || raw === "default") {
+            return raw;
+        }
+        return "default";
+    }
+
+    function formatPublicImageUrl(ctx: Context, imageId: string): string {
+        const origin = ctx.request.url.origin;
+        return `${origin}/api/images/${encodeURIComponent(imageId)}`;
+    }
 
     async function requireSession(ctx: Context): Promise<AuthSession> {
         if (!authService) {
@@ -648,9 +694,28 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
 
     router.get("/api/me", async (ctx) => {
         const session = await requireSession(ctx);
+        const limits = await getLimitsForUser(session.user.id);
         ctx.response.body = {
             user: session.user,
             session: session.session,
+            limits,
+        };
+    });
+
+    router.get("/api/me/usage", async (ctx) => {
+        const session = await requireSession(ctx);
+        const limits = await getLimitsForUser(session.user.id);
+        const cvsCount = cvRepo ? await cvRepo.countByUserId(session.user.id) : 0;
+        const images = imageRepo ? await imageRepo.listByUserId(session.user.id) : [];
+        const totalImageBytes = images.reduce((sum, img) => sum + img.sizeBytes, 0);
+
+        ctx.response.body = {
+            limits,
+            usage: {
+                cvsCount,
+                imageCount: images.length,
+                totalImageBytes,
+            },
         };
     });
 
@@ -664,6 +729,16 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
     router.post("/api/me/cvs", async (ctx) => {
         const session = await requireSession(ctx);
         const cvs = requireRepo(cvRepo);
+        const limits = await getLimitsForUser(session.user.id);
+
+        const currentCount = await cvs.countByUserId(session.user.id);
+        if (currentCount >= limits.maxCvs) {
+            throw new HttpError(
+                403,
+                `CV limit reached (${currentCount}/${limits.maxCvs}). Delete an existing CV to create a new one.`,
+            );
+        }
+
         const body = await readJsonBody(ctx);
 
         const title = typeof body.title === "string" && body.title.trim()
@@ -671,6 +746,7 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
             : `CV ${new Date().toISOString().slice(0, 10)}`;
         const rawCvData = body.data ?? body.cv ?? body.json ?? body;
         const cvData = extractCVPayload(rawCvData);
+        assertCvSizeWithinLimit(cvData, limits);
 
         CVFactory.fromJSON(cvData);
 
@@ -717,7 +793,9 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
 
         const maybeData = body.data ?? body.cv ?? body.json;
         if (maybeData !== undefined) {
+            const limits = await getLimitsForUser(session.user.id);
             const cvData = extractCVPayload(maybeData);
+            assertCvSizeWithinLimit(cvData, limits);
             CVFactory.fromJSON(cvData);
             update.data = cvData;
         }
@@ -816,6 +894,236 @@ export function createApiRouter(deps: ApiDependencies = {}): Router {
         }
 
         ctx.response.body = response;
+    });
+
+    // ====================================================
+    // User Images (Upload, URL Import, Compress, Resize)
+    // ====================================================
+
+    router.get("/api/me/images", async (ctx) => {
+        const session = await requireSession(ctx);
+        const images = requireRepo(imageRepo);
+        const list = await images.listByUserId(session.user.id);
+        ctx.response.body = {
+            images: list.map((img) => ({
+                ...img,
+                url: formatPublicImageUrl(ctx, img.id),
+                path: `/api/images/${encodeURIComponent(img.id)}`,
+            })),
+        };
+    });
+
+    router.post("/api/me/images", async (ctx) => {
+        const session = await requireSession(ctx);
+        const images = requireRepo(imageRepo);
+        const limits = await getLimitsForUser(session.user.id);
+
+        const contentType = ctx.request.headers.get("content-type") ?? "";
+        if (!contentType.includes("multipart/form-data")) {
+            throw new HttpError(400, "Expected multipart/form-data with a 'file' field.");
+        }
+
+        const formData = await ctx.request.body.formData();
+        const file = formData.get("file");
+        if (!(file instanceof File)) {
+            throw new HttpError(400, "Missing 'file' field in multipart/form-data request.");
+        }
+
+        if (file.size === 0) {
+            throw new HttpError(400, "Uploaded file is empty.");
+        }
+        if (file.size > limits.maxFileSizeBytes) {
+            throw new HttpError(
+                413,
+                `File exceeds the maximum upload size of ${(limits.maxFileSizeBytes / (1024 * 1024)).toFixed(1)} MB.`,
+            );
+        }
+
+        const preset = parseImagePreset(formData.get("preset"));
+        const rawBytes = new Uint8Array(await file.arrayBuffer());
+
+        let processed;
+        try {
+            processed = await ImageProcessingService.processImage(rawBytes, { preset });
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            throw new HttpError(400, "Invalid or unsupported image file.", message);
+        }
+
+        const usedBytes = await images.getTotalBytesByUserId(session.user.id);
+        if (usedBytes + processed.sizeBytes > limits.maxTotalStorageBytes) {
+            throw new HttpError(
+                413,
+                `Storage limit exceeded (${((usedBytes + processed.sizeBytes) / (1024 * 1024)).toFixed(2)} / ${(limits.maxTotalStorageBytes / (1024 * 1024)).toFixed(1)} MB). Delete existing images to free space.`,
+            );
+        }
+
+        const baseName = (file.name || "image").replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/\.[a-zA-Z0-9]+$/, "");
+        const record = await images.create({
+            userId: session.user.id,
+            filename: `${baseName || "image"}.webp`,
+            mimeType: processed.mimeType,
+            sizeBytes: processed.sizeBytes,
+            originalSizeBytes: rawBytes.byteLength,
+            width: processed.width,
+            height: processed.height,
+            data: processed.data,
+        });
+
+        ctx.response.status = 201;
+        ctx.response.body = {
+            image: {
+                ...record,
+                url: formatPublicImageUrl(ctx, record.id),
+                path: `/api/images/${encodeURIComponent(record.id)}`,
+            },
+        };
+    });
+
+    router.post("/api/me/images/from-url", async (ctx) => {
+        const session = await requireSession(ctx);
+        const images = requireRepo(imageRepo);
+        const limits = await getLimitsForUser(session.user.id);
+        const body = await readJsonBody(ctx);
+
+        if (typeof body.url !== "string" || !body.url.trim()) {
+            throw new HttpError(400, "Field 'url' is required.");
+        }
+
+        const preset = parseImagePreset(body.preset);
+        let fetched;
+        try {
+            fetched = await imageFetcher(body.url.trim(), limits.maxFileSizeBytes);
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            const status = message.includes("exceeds the maximum file size") ? 413 : 400;
+            throw new HttpError(status, message);
+        }
+
+        let processed;
+        try {
+            processed = await ImageProcessingService.processImage(fetched.bytes, { preset });
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            throw new HttpError(400, "Downloaded resource is not a valid image.", message);
+        }
+
+        const usedBytes = await images.getTotalBytesByUserId(session.user.id);
+        if (usedBytes + processed.sizeBytes > limits.maxTotalStorageBytes) {
+            throw new HttpError(
+                413,
+                `Storage limit exceeded (${((usedBytes + processed.sizeBytes) / (1024 * 1024)).toFixed(2)} / ${(limits.maxTotalStorageBytes / (1024 * 1024)).toFixed(1)} MB). Delete existing images to free space.`,
+            );
+        }
+
+        const customName = typeof body.filename === "string" && body.filename.trim()
+            ? `${body.filename.trim().replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/\.[a-zA-Z0-9]+$/, "")}.webp`
+            : fetched.filename;
+
+        const record = await images.create({
+            userId: session.user.id,
+            filename: customName,
+            mimeType: processed.mimeType,
+            sizeBytes: processed.sizeBytes,
+            originalSizeBytes: fetched.bytes.byteLength,
+            width: processed.width,
+            height: processed.height,
+            data: processed.data,
+        });
+
+        ctx.response.status = 201;
+        ctx.response.body = {
+            image: {
+                ...record,
+                url: formatPublicImageUrl(ctx, record.id),
+                path: `/api/images/${encodeURIComponent(record.id)}`,
+            },
+        };
+    });
+
+    router.post("/api/me/images/:imageId/resize", async (ctx) => {
+        const session = await requireSession(ctx);
+        const images = requireRepo(imageRepo);
+        const limits = await getLimitsForUser(session.user.id);
+        const imageId = assertValidUuid(ctx.params.imageId, "imageId");
+
+        const existing = await images.findByIdForUser(session.user.id, imageId);
+        if (!existing) {
+            throw new HttpError(404, `Image '${imageId}' not found.`);
+        }
+
+        const body = await readJsonBody(ctx);
+        const preset = parseImagePreset(body.preset);
+        const width = typeof body.width === "number" ? body.width : undefined;
+        const height = typeof body.height === "number" ? body.height : undefined;
+
+        if (preset === "default" && !width && !height) {
+            throw new HttpError(400, "Provide a 'preset' (e.g. 'jobIcon' or 'avatar') or 'width'/'height'.");
+        }
+
+        let processed;
+        try {
+            processed = await ImageProcessingService.processImage(existing.data, {
+                preset,
+                width,
+                height,
+            });
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            throw new HttpError(400, "Failed to resize image.", message);
+        }
+
+        const usedBytes = await images.getTotalBytesByUserId(session.user.id);
+        const projected = usedBytes - existing.sizeBytes + processed.sizeBytes;
+        if (projected > limits.maxTotalStorageBytes) {
+            throw new HttpError(413, "Resized image would exceed your total storage limit.");
+        }
+
+        const updated = await images.updateData(session.user.id, imageId, {
+            mimeType: processed.mimeType,
+            sizeBytes: processed.sizeBytes,
+            width: processed.width,
+            height: processed.height,
+            data: processed.data,
+        });
+        if (!updated) {
+            throw new HttpError(404, `Image '${imageId}' not found.`);
+        }
+
+        ctx.response.body = {
+            image: {
+                ...updated,
+                url: formatPublicImageUrl(ctx, updated.id),
+                path: `/api/images/${encodeURIComponent(updated.id)}`,
+            },
+        };
+    });
+
+    router.delete("/api/me/images/:imageId", async (ctx) => {
+        const session = await requireSession(ctx);
+        const images = requireRepo(imageRepo);
+        const imageId = assertValidUuid(ctx.params.imageId, "imageId");
+
+        const deleted = await images.delete(session.user.id, imageId);
+        if (!deleted) {
+            throw new HttpError(404, `Image '${imageId}' not found.`);
+        }
+        ctx.response.body = { deleted: imageId };
+    });
+
+    // Public image endpoint (no auth required so CVs can embed images via public URL)
+    router.get("/api/images/:imageId", async (ctx) => {
+        const images = requireRepo(imageRepo);
+        const imageId = assertValidUuid(ctx.params.imageId, "imageId");
+
+        const record = await images.findPublicById(imageId);
+        if (!record) {
+            throw new HttpError(404, "Image not found.");
+        }
+
+        ctx.response.headers.set("Content-Type", record.mimeType);
+        ctx.response.headers.set("Cache-Control", "public, max-age=3600");
+        ctx.response.body = record.data;
     });
 
     return router;

@@ -7,6 +7,8 @@ import Server from "./src/Api/server.ts";
 import Env from "./src/Core/Env.ts";
 import DatabaseService from "./src/Database/DatabaseService.ts";
 import CVRepository from "./src/Database/CVRepository.ts";
+import UserLimitsRepository from "./src/Database/UserLimitsRepository.ts";
+import ImageRepository from "./src/Database/ImageRepository.ts";
 import BetterAuthService from "./src/Auth/AuthService.ts";
 
 function IncorrectUsage(message: string) {
@@ -47,6 +49,8 @@ if (flags["server"]) {
         deps = {
             authService,
             cvRepository: new CVRepository(db),
+            limitsRepository: new UserLimitsRepository(db),
+            imageRepository: new ImageRepository(db),
             dbHealthCheck: () => db.healthCheck(),
         };
     } else {

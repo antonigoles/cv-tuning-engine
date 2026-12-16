@@ -71,6 +71,35 @@ class DatabaseService implements Queryable {
         await this.query(`
             CREATE INDEX IF NOT EXISTS idx_cvs_user_id ON cvs(user_id);
         `);
+
+        await this.query(`
+            CREATE TABLE IF NOT EXISTS user_limits (
+                user_id TEXT PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
+                max_cvs INTEGER NOT NULL DEFAULT 20,
+                max_cv_chars INTEGER NOT NULL DEFAULT 20000,
+                max_file_size_bytes BIGINT NOT NULL DEFAULT 8388608,
+                max_total_storage_bytes BIGINT NOT NULL DEFAULT 20971520,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+        `);
+
+        await this.query(`
+            CREATE TABLE IF NOT EXISTS user_images (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+                filename TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                size_bytes INTEGER NOT NULL,
+                original_size_bytes INTEGER NOT NULL,
+                width INTEGER NOT NULL,
+                height INTEGER NOT NULL,
+                data BYTEA NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+        `);
+        await this.query(`
+            CREATE INDEX IF NOT EXISTS idx_user_images_user_id ON user_images(user_id);
+        `);
     }
 
     public async waitForConnection(retries = 10, delayMs = 1000): Promise<void> {

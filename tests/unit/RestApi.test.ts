@@ -1,13 +1,22 @@
 // deno-lint-ignore-file no-explicit-any
+import sharp from "npm:sharp@0.34.2";
 import Server from "../../src/Api/server.ts";
 import CV from "../../src/CV/CV.ts";
 import CVFactory from "../../src/CV/CVFactory.ts";
 import Advert from "../../src/Tuning/Advert.ts";
 import {
     CreateCVInput,
+    CreateImageInput,
     CVRecord,
+    DEFAULT_USER_LIMITS,
     ICVRepository,
+    IImageRepository,
+    ImageRecord,
+    ImageWithDataRecord,
+    IUserLimitsRepository,
     UpdateCVInput,
+    UpdateImageDataInput,
+    UserLimitsRecord,
 } from "../../src/Database/types.ts";
 import { AuthSession, IAuthService } from "../../src/Auth/AuthService.ts";
 
@@ -43,6 +52,9 @@ class InMemoryCVRepository implements ICVRepository {
 
     async listByUserId(userId: string): Promise<CVRecord[]> {
         return Array.from(this.cvs.values()).filter((c) => c.userId === userId);
+    }
+    async countByUserId(userId: string): Promise<number> {
+        return (await this.listByUserId(userId)).length;
     }
     async findById(id: string): Promise<CVRecord | null> {
         return this.cvs.get(id) ?? null;
@@ -80,6 +92,77 @@ class InMemoryCVRepository implements ICVRepository {
         const existing = await this.findByIdForUser(userId, cvId);
         if (!existing) return false;
         return this.cvs.delete(cvId);
+    }
+}
+
+class InMemoryUserLimitsRepository implements IUserLimitsRepository {
+    private overrides = new Map<string, Partial<UserLimitsRecord>>();
+
+    setForUser(userId: string, override: Partial<UserLimitsRecord>): void {
+        this.overrides.set(userId, override);
+    }
+
+    async getOrCreateForUser(userId: string): Promise<UserLimitsRecord> {
+        return {
+            userId,
+            ...DEFAULT_USER_LIMITS,
+            ...(this.overrides.get(userId) ?? {}),
+            updatedAt: new Date().toISOString(),
+        };
+    }
+}
+
+class InMemoryImageRepository implements IImageRepository {
+    private images = new Map<string, ImageWithDataRecord>();
+
+    async listByUserId(userId: string): Promise<ImageRecord[]> {
+        return Array.from(this.images.values())
+            .filter((img) => img.userId === userId)
+            .map(({ data: _d, ...meta }) => meta);
+    }
+    async getTotalBytesByUserId(userId: string): Promise<number> {
+        let total = 0;
+        for (const img of this.images.values()) {
+            if (img.userId === userId) total += img.sizeBytes;
+        }
+        return total;
+    }
+    async findPublicById(imageId: string): Promise<ImageWithDataRecord | null> {
+        return this.images.get(imageId) ?? null;
+    }
+    async findByIdForUser(userId: string, imageId: string): Promise<ImageWithDataRecord | null> {
+        const found = this.images.get(imageId);
+        return found && found.userId === userId ? found : null;
+    }
+    async create(input: CreateImageInput): Promise<ImageRecord> {
+        const rec: ImageWithDataRecord = {
+            id: crypto.randomUUID(),
+            ...input,
+            createdAt: new Date().toISOString(),
+        };
+        this.images.set(rec.id, rec);
+        const { data: _d, ...meta } = rec;
+        return meta;
+    }
+    async updateData(
+        userId: string,
+        imageId: string,
+        input: UpdateImageDataInput,
+    ): Promise<ImageRecord | null> {
+        const existing = await this.findByIdForUser(userId, imageId);
+        if (!existing) return null;
+        const updated: ImageWithDataRecord = {
+            ...existing,
+            ...input,
+        };
+        this.images.set(imageId, updated);
+        const { data: _d, ...meta } = updated;
+        return meta;
+    }
+    async delete(userId: string, imageId: string): Promise<boolean> {
+        const existing = await this.findByIdForUser(userId, imageId);
+        if (!existing) return false;
+        return this.images.delete(imageId);
     }
 }
 
@@ -140,6 +223,8 @@ async function createTestContext() {
 
     const tuneCalls: Array<{ cvName: string; advertText: string | null }> = [];
     const cvRepository = new InMemoryCVRepository();
+    const limitsRepository = new InMemoryUserLimitsRepository();
+    const imageRepository = new InMemoryImageRepository();
     const authService = new StubAuthService(true);
     authService.registerToken("alice-token", {
         user: { id: "user_alice", email: "alice@example.com", name: "Alice" },
@@ -150,11 +235,30 @@ async function createTestContext() {
         session: { id: "sess_bob", expiresAt: new Date(Date.now() + 3600_000).toISOString() },
     });
 
+    const samplePngBytes = new Uint8Array(
+        await sharp({
+            create: {
+                width: 400,
+                height: 300,
+                channels: 4,
+                background: { r: 91, g: 140, b: 255, alpha: 1 },
+            },
+        }).png().toBuffer(),
+    );
+
     const server = Server.create(0, {
         exportsDir: tempExportsDir,
         assetsDir: tempAssetsDir,
         authService,
         cvRepository,
+        limitsRepository,
+        imageRepository,
+        imageFetcher: async (_url: string, maxBytes: number) => {
+            if (samplePngBytes.byteLength > maxBytes) {
+                throw new Error("Remote image exceeds the maximum file size limit");
+            }
+            return { bytes: samplePngBytes, filename: "remote_logo.webp" };
+        },
         dbHealthCheck: async () => true,
         tuningServiceFactory: () => ({
             async tuneCV(cv: CV, advert: Advert | null): Promise<CV> {
@@ -187,7 +291,7 @@ async function createTestContext() {
         await Deno.remove(tempAssetsDir, { recursive: true });
     }
 
-    return { req, tuneCalls, cleanup, tempExportsDir, tempAssetsDir };
+    return { req, tuneCalls, cleanup, tempExportsDir, tempAssetsDir, limitsRepository, samplePngBytes };
 }
 
 Deno.test("GET /api/health and GET /api/cv/schema", async () => {
@@ -618,6 +722,119 @@ Deno.test("POST /api/cv/generate-prompt supports all 4 aggression levels and val
             body: JSON.stringify({ cv: sampleCV, advert: "Dev", aggression: "ultra_mega" }),
         });
         assertEquals(badAggression.status, 400);
+    } finally {
+        await cleanup();
+    }
+});
+
+Deno.test("Per-user limits and Image upload, URL import, resize, and public serving", async () => {
+    const { req, cleanup, limitsRepository, samplePngBytes } = await createTestContext();
+    const aliceCookie = { Cookie: "test_session=alice-token" };
+    const bobCookie = { Cookie: "test_session=bob-token" };
+    try {
+        // Set strict per-user limits for Alice
+        limitsRepository.setForUser("user_alice", {
+            maxCvs: 1,
+            maxCvChars: 1500,
+            maxFileSizeBytes: 500_000,
+            maxTotalStorageBytes: 50_000,
+        });
+
+        // Create 1st CV succeeds
+        const cv1 = await req("/api/me/cvs", {
+            method: "POST",
+            headers: { ...aliceCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ title: "CV 1", data: sampleCV }),
+        });
+        assertEquals(cv1.status, 201);
+
+        // 2nd CV blocked by maxCvs = 1 -> 403
+        const cv2 = await req("/api/me/cvs", {
+            method: "POST",
+            headers: { ...aliceCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ title: "CV 2", data: sampleCV }),
+        });
+        assertEquals(cv2.status, 403);
+
+        // Oversized CV blocked by maxCvChars = 1500 -> 413
+        const hugeSummary = "x".repeat(2000);
+        const cv1Data = await cv1.json();
+        const hugeRes = await req(`/api/me/cvs/${cv1Data.cv.id}`, {
+            method: "PUT",
+            headers: { ...aliceCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ data: { ...sampleCV, summary: hugeSummary } }),
+        });
+        assertEquals(hugeRes.status, 413);
+
+        // Upload image from file (400x300 PNG -> compressed WebP)
+        const form = new FormData();
+        form.append("file", new File([samplePngBytes], "logo.png", { type: "image/png" }));
+        const uploadRes = await req("/api/me/images", {
+            method: "POST",
+            headers: aliceCookie,
+            body: form,
+        });
+        assertEquals(uploadRes.status, 201);
+        const uploaded = await uploadRes.json();
+        assertEquals(uploaded.image.mimeType, "image/webp");
+        assertEquals(uploaded.image.width, 400);
+        assertEquals(uploaded.image.height, 300);
+
+        // Public image URL works WITHOUT auth cookie
+        const publicRes = await req(uploaded.image.path);
+        assertEquals(publicRes.status, 200);
+        assertEquals(publicRes.headers.get("content-type"), "image/webp");
+
+        // Resize existing image to jobIcon (100x100)
+        const resizeRes = await req(`/api/me/images/${uploaded.image.id}/resize`, {
+            method: "POST",
+            headers: { ...aliceCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({ preset: "jobIcon" }),
+        });
+        assertEquals(resizeRes.status, 200);
+        const resized = await resizeRes.json();
+        assertEquals(resized.image.width, 100);
+        assertEquals(resized.image.height, 100);
+
+        // Upload image from URL with preset=jobIcon
+        const urlRes = await req("/api/me/images/from-url", {
+            method: "POST",
+            headers: { ...aliceCookie, "Content-Type": "application/json" },
+            body: JSON.stringify({
+                url: "https://example.com/logo.png",
+                preset: "jobIcon",
+            }),
+        });
+        assertEquals(urlRes.status, 201);
+        const fromUrl = await urlRes.json();
+        assertEquals(fromUrl.image.width, 100);
+        assertEquals(fromUrl.image.height, 100);
+
+        // Bob cannot delete Alice's image -> 404
+        assertEquals(
+            (await req(`/api/me/images/${uploaded.image.id}`, {
+                method: "DELETE",
+                headers: bobCookie,
+            })).status,
+            404,
+        );
+
+        // Usage endpoint reports accurate counts
+        const usageRes = await req("/api/me/usage", { headers: aliceCookie });
+        assertEquals(usageRes.status, 200);
+        const usage = await usageRes.json();
+        assertEquals(usage.usage.cvsCount, 1);
+        assertEquals(usage.usage.imageCount, 2);
+
+        // Alice deletes her image -> 200 and public URL now 404
+        assertEquals(
+            (await req(`/api/me/images/${uploaded.image.id}`, {
+                method: "DELETE",
+                headers: aliceCookie,
+            })).status,
+            200,
+        );
+        assertEquals((await req(uploaded.image.path)).status, 404);
     } finally {
         await cleanup();
     }

@@ -33,6 +33,14 @@ class CVRepository implements ICVRepository {
         return res.rows.map(mapCVRow);
     }
 
+    public async countByUserId(userId: string): Promise<number> {
+        const res = await this.db.query<{ count: string }>(
+            `SELECT COUNT(*)::text AS count FROM cvs WHERE user_id = $1`,
+            [userId],
+        );
+        return Number(res.rows[0]?.count ?? 0);
+    }
+
     public async findById(id: string): Promise<CVRecord | null> {
         const res = await this.db.query(
             `SELECT id, user_id, title, data, created_at, updated_at
