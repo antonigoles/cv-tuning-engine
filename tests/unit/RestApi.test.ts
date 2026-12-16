@@ -341,19 +341,18 @@ Deno.test("Protected endpoints reject unauthenticated requests and removed /api/
     }
 });
 
-Deno.test("Authenticated CV render escapes HTML (XSS protection) and sanitizes iconUrl", async () => {
+Deno.test("Authenticated CV render preserves inline HTML while enforcing CSP and sanitizing iconUrl", async () => {
     const { req, aliceCookie } = await createTestContext();
-    const xssCV = {
+    const richCV = {
         ...sampleCV,
-        name: '<script>alert("xss")</script>',
-        summary: '<img src=x onerror="alert(1)">',
+        summary: "Built <strong>high-scale</strong> systems",
         workExperience: [
             {
-                company: "Evil <b>Corp</b>",
+                company: "Acme Corp",
                 jobTitle: "Dev",
                 location: "Remote",
                 date: "2025",
-                bulletPoints: ["<script>steal()</script>"],
+                bulletPoints: ["Optimized <b>PostgreSQL</b> queries by 50%"],
                 iconUrl: "javascript:alert(1)",
             },
         ],
@@ -362,19 +361,17 @@ Deno.test("Authenticated CV render escapes HTML (XSS protection) and sanitizes i
     const res = await req("/api/cv/render/html?format=html", {
         method: "POST",
         headers: { ...aliceCookie, "Content-Type": "application/json" },
-        body: JSON.stringify(xssCV),
+        body: JSON.stringify(richCV),
     });
     assertEquals(res.status, 200);
     assert(
         (res.headers.get("content-security-policy") ?? "").includes("default-src 'none'"),
-        "rendered HTML should include strict CSP",
+        "rendered HTML should still enforce strict CSP blocking scripts",
     );
     const html = await res.text();
-    assert(!html.includes("<script>alert"), "script tag in name must be escaped");
-    assert(!html.includes("<script>steal"), "script tag in bulletPoints must be escaped");
-    assert(!html.includes('onerror="alert'), "event handler in summary must be escaped");
-    assert(!html.includes("javascript:alert"), "javascript: iconUrl must be stripped");
-    assert(html.includes("&lt;script&gt;alert"), "escaped text should still render safely");
+    assert(html.includes("<strong>high-scale</strong>"), "inline HTML in summary should be preserved");
+    assert(html.includes("<b>PostgreSQL</b>"), "inline HTML in bulletPoints should be preserved");
+    assert(!html.includes("javascript:alert"), "javascript: iconUrl must still be stripped");
 });
 
 Deno.test("Authenticated /api/cv/parse, render/text, import, tune, fix-json, and generate-prompt", async () => {

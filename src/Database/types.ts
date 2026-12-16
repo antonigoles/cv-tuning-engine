@@ -23,7 +23,6 @@ export interface UpdateCVInput {
 export interface ICVRepository {
     listByUserId(userId: string): Promise<CVRecord[]>;
     countByUserId(userId: string): Promise<number>;
-    findById(id: string): Promise<CVRecord | null>;
     findByIdForUser(userId: string, cvId: string): Promise<CVRecord | null>;
     create(input: CreateCVInput): Promise<CVRecord>;
     update(userId: string, cvId: string, input: UpdateCVInput): Promise<CVRecord | null>;

@@ -1,5 +1,4 @@
 import CVListSectionElements from "./CVListSectionElement.ts";
-import { TemplateService } from "./TemplateService.ts";
 
 type CVActivitiesData = {
     title: string,
@@ -34,7 +33,7 @@ class CVActivity extends CVListSectionElements {
             "SECTION_HEADER_RIGHT_TOP": data.location,
             "SECTION_HEADER_RIGHT_BOTTOM": data.date,
 
-            "SECTION_DESCRIPTION": TemplateService.escapeHtml(data.description),
+            "SECTION_DESCRIPTION": data.description,
             "SECTION_HEADER_LEFT_ICON_URL": data.iconUrl
         });
         this.activityData = data;
