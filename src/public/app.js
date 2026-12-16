@@ -467,7 +467,13 @@ function showEditorView(cvRecord, updateHash = true) {
     }
 }
 
-backToListBtn.addEventListener("click", async () => {
+function isPlainLeftClick(e) {
+    return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
+
+backToListBtn.addEventListener("click", async (e) => {
+    if (!isPlainLeftClick(e)) return; // Allow middle-click / Ctrl+click to open in new tab
+    e.preventDefault();
     if (isDirty && !confirm("You have unsaved changes. Leave without saving?")) {
         return;
     }
@@ -508,13 +514,20 @@ function renderCvGrid() {
     for (const cv of userCvs) {
         const card = document.createElement("article");
         card.className = "cv-card";
-        card.tabIndex = 0;
+        const cvHref = `#/cv/${encodeURIComponent(cv.id)}`;
 
         const personName = [cv.data?.name, cv.data?.lastName].filter(Boolean).join(" ");
         const latestRole = cv.data?.workExperience?.[0]?.jobTitle || "";
         const personLine = [personName, latestRole].filter(Boolean).join(" · ");
 
-        const top = document.createElement("div");
+        const top = document.createElement("a");
+        top.className = "cv-card-link";
+        top.href = cvHref;
+        top.addEventListener("click", (e) => {
+            if (!isPlainLeftClick(e)) return;
+            e.preventDefault();
+            showEditorView(cv, true);
+        });
 
         const titleEl = document.createElement("h3");
         titleEl.className = "cv-card-title";
@@ -536,9 +549,15 @@ function renderCvGrid() {
         const actions = document.createElement("div");
         actions.className = "cv-card-actions";
 
-        const openSpan = document.createElement("span");
-        openSpan.className = "cv-card-open";
-        openSpan.textContent = "Edit →";
+        const openLink = document.createElement("a");
+        openLink.className = "cv-card-open";
+        openLink.href = cvHref;
+        openLink.textContent = "Edit →";
+        openLink.addEventListener("click", (e) => {
+            if (!isPlainLeftClick(e)) return;
+            e.preventDefault();
+            showEditorView(cv, true);
+        });
 
         const btns = document.createElement("div");
         btns.className = "cv-card-btns";
@@ -547,8 +566,7 @@ function renderCvGrid() {
         renameBtn.type = "button";
         renameBtn.className = "card-action-btn";
         renameBtn.textContent = "Rename";
-        renameBtn.addEventListener("click", async (e) => {
-            e.stopPropagation();
+        renameBtn.addEventListener("click", async () => {
             await renameCvById(cv.id, cv.title);
         });
 
@@ -556,26 +574,17 @@ function renderCvGrid() {
         deleteBtn.type = "button";
         deleteBtn.className = "card-action-btn card-action-btn-danger";
         deleteBtn.textContent = "Delete";
-        deleteBtn.addEventListener("click", async (e) => {
-            e.stopPropagation();
+        deleteBtn.addEventListener("click", async () => {
             await deleteCvById(cv.id, cv.title);
         });
 
         btns.appendChild(renameBtn);
         btns.appendChild(deleteBtn);
-        actions.appendChild(openSpan);
+        actions.appendChild(openLink);
         actions.appendChild(btns);
 
         card.appendChild(top);
         card.appendChild(actions);
-
-        card.addEventListener("click", () => showEditorView(cv, true));
-        card.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                showEditorView(cv, true);
-            }
-        });
 
         cvGrid.appendChild(card);
     }
@@ -644,8 +653,12 @@ function renderImageGrid() {
         const card = document.createElement("article");
         card.className = "image-card";
 
-        const thumbWrap = document.createElement("div");
+        const thumbWrap = document.createElement("a");
         thumbWrap.className = "image-thumb-wrap";
+        thumbWrap.href = img.url;
+        thumbWrap.target = "_blank";
+        thumbWrap.rel = "noopener noreferrer";
+        thumbWrap.title = "Open full image in new tab";
         const thumb = document.createElement("img");
         thumb.className = "image-thumb";
         thumb.src = `${img.path}?v=${encodeURIComponent(img.sizeBytes + "_" + img.width)}`;
