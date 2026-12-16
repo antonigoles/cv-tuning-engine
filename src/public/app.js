@@ -562,6 +562,14 @@ function renderCvGrid() {
         const btns = document.createElement("div");
         btns.className = "cv-card-btns";
 
+        const cloneBtn = document.createElement("button");
+        cloneBtn.type = "button";
+        cloneBtn.className = "card-action-btn";
+        cloneBtn.textContent = "Clone";
+        cloneBtn.addEventListener("click", async () => {
+            await cloneCvRecord(cv);
+        });
+
         const renameBtn = document.createElement("button");
         renameBtn.type = "button";
         renameBtn.className = "card-action-btn";
@@ -578,6 +586,7 @@ function renderCvGrid() {
             await deleteCvById(cv.id, cv.title);
         });
 
+        btns.appendChild(cloneBtn);
         btns.appendChild(renameBtn);
         btns.appendChild(deleteBtn);
         actions.appendChild(openLink);
@@ -982,6 +991,28 @@ async function saveCurrentCv(options = {}) {
         isSaving = false;
         saveCvBtn.disabled = false;
     }
+}
+
+async function cloneCvRecord(cv) {
+    const res = await apiFetch("/api/me/cvs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            title: `${cv.title} (Copy)`,
+            data: cv.data
+        })
+    });
+    if (res.status === 401) {
+        showAuthScreen();
+        return;
+    }
+    const body = await res.json();
+    if (!res.ok) {
+        showToast(body.error || "Failed to clone CV");
+        return;
+    }
+    await loadMyCvs();
+    showToast(`Cloned as "${body.cv.title}"`);
 }
 
 async function renameCvById(cvId, currentTitle) {
