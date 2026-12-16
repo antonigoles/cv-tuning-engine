@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CV Tuning Engine — Live Editor</title>
+    <title>CV Tuning Engine</title>
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
                 <span class="brand-dot"></span>
                 <h1>CV Tuning Engine</h1>
             </div>
-            <p class="auth-subtitle">Sign in with your Google account to manage and tune your CVs.</p>
+            <p class="auth-subtitle">Sign in with your Google account to manage and edit your CVs.</p>
 
             <div id="authError" class="auth-error hidden"></div>
 
@@ -31,54 +31,107 @@
         </div>
     </div>
 
-    <!-- Main App Shell (shown when authenticated, or when running without auth) -->
+    <!-- Authenticated App Shell -->
     <div id="appShell" class="app-shell hidden">
         <header class="topbar">
-            <div class="brand">
-                <span class="brand-dot"></span>
-                <span class="brand-title">CV Tuning Engine</span>
+            <div class="topbar-left">
+                <!-- Shown on Dashboard view -->
+                <div id="brandHeader" class="brand">
+                    <span class="brand-dot"></span>
+                    <span class="brand-title">CV Tuning Engine</span>
+                </div>
+
+                <!-- Shown on Editor view -->
+                <div id="editorNav" class="editor-nav hidden">
+                    <button id="backToListBtn" class="control btn" type="button" title="Back to CV list">
+                        &larr; Back to CVs
+                    </button>
+                    <div class="active-cv-info">
+                        <span id="activeCvTitle" class="active-cv-title" title="Click to rename">Untitled CV</span>
+                        <span id="dirtyDot" class="dirty-dot hidden" title="Unsaved changes"></span>
+                    </div>
+                </div>
             </div>
 
-            <div class="toolbar">
-                <select id="assetSelect" class="control select" title="Load template CV from assets">
-                    <option value="">Load template...</option>
-                </select>
+            <div class="topbar-right">
+                <!-- Editor-only actions -->
+                <div id="editorActions" class="editor-actions hidden">
+                    <span id="statusBadge" class="badge badge-idle">Ready</span>
+                    <button id="saveCvBtn" class="control btn btn-accent" type="button" title="Save CV (Ctrl+S)">Save</button>
 
-                <label class="control btn" title="Import local JSON file">
-                    Import JSON
-                    <input id="fileInput" type="file" accept=".json,application/json" hidden>
-                </label>
+                    <div class="menu-wrapper" id="moreMenuWrapper">
+                        <button
+                            id="moreMenuBtn"
+                            class="control btn icon-only-btn"
+                            type="button"
+                            aria-haspopup="true"
+                            aria-expanded="false"
+                            title="More actions"
+                        >
+                            &#8942;
+                        </button>
+                        <div id="moreMenu" class="dropdown-menu hidden" role="menu">
+                            <label class="dropdown-item" role="menuitem">
+                                Import JSON
+                                <input id="fileInput" type="file" accept=".json,application/json" hidden>
+                            </label>
+                            <button id="formatBtn" class="dropdown-item" type="button" role="menuitem">
+                                Format JSON
+                                <span class="shortcut">Ctrl+Shift+F</span>
+                            </button>
+                            <button id="exportBtn" class="dropdown-item" type="button" role="menuitem">
+                                Export (HTML &amp; JSON)
+                            </button>
+                            <button id="printBtn" class="dropdown-item" type="button" role="menuitem">
+                                Print / Save PDF
+                            </button>
+                            <div class="dropdown-sep"></div>
+                            <button id="renameCvMenuBtn" class="dropdown-item" type="button" role="menuitem">
+                                Rename CV
+                            </button>
+                            <button id="deleteCvMenuBtn" class="dropdown-item dropdown-item-danger" type="button" role="menuitem">
+                                Delete CV
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
-                <button id="formatBtn" class="control btn" title="Format JSON (Ctrl+Shift+F)">Format</button>
-                <button id="tuneBtn" class="control btn btn-accent" title="Tune CV with LLM">Tune (LLM)</button>
-                <button id="exportBtn" class="control btn" title="Export HTML &amp; JSON to exports/">Export</button>
-                <button id="printBtn" class="control btn" title="Print or Save as PDF">Print / PDF</button>
-            </div>
-
-            <div class="status-area">
-                <span id="statusBadge" class="badge badge-idle">Ready</span>
                 <div id="userMenu" class="user-menu hidden">
                     <span id="userAvatar" class="user-avatar"></span>
                     <span id="userDisplayName" class="user-name"></span>
-                    <button id="signOutBtn" class="control btn" title="Sign out">Sign Out</button>
+                    <button id="signOutBtn" class="control btn" type="button" title="Sign out">Sign Out</button>
                 </div>
             </div>
         </header>
 
-        <div id="cvBar" class="db-bar hidden">
-            <div class="db-group">
-                <span class="db-label">My CVs</span>
-                <select id="userCvSelect" class="control select" title="Select one of your saved CVs">
-                    <option value="">Unsaved draft</option>
-                </select>
-                <button id="newCvBtn" class="control btn" title="Save current JSON as a new CV">+ New CV</button>
-                <button id="saveCvBtn" class="control btn btn-accent" title="Save changes to selected CV (Ctrl+S)" disabled>Save CV</button>
-                <button id="renameCvBtn" class="control btn" title="Rename selected CV" disabled>Rename</button>
-                <button id="deleteCvBtn" class="control btn btn-danger" title="Delete selected CV" disabled>Delete</button>
-            </div>
-        </div>
+        <!-- Dashboard View: List of User's CVs -->
+        <section id="dashboardView" class="dashboard-view hidden">
+            <div class="dashboard-container">
+                <div class="dashboard-header">
+                    <div>
+                        <h1 class="dashboard-title">My CVs</h1>
+                        <p class="dashboard-subtitle">Select a CV to edit or create a new one.</p>
+                    </div>
+                    <button id="newCvBtn" class="control btn btn-accent btn-lg" type="button">
+                        + New CV
+                    </button>
+                </div>
 
-        <main class="workspace" id="workspace">
+                <div id="cvGrid" class="cv-grid"></div>
+
+                <div id="cvEmptyState" class="empty-state hidden">
+                    <div class="empty-icon">&#128196;</div>
+                    <h2>No CVs yet</h2>
+                    <p>Create your first CV to start editing with live preview.</p>
+                    <button id="emptyNewCvBtn" class="control btn btn-accent btn-lg" type="button">
+                        + Create your first CV
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Editor View: Split-pane JSON Editor + Live Preview -->
+        <main class="workspace hidden" id="editorView">
             <section class="pane pane-editor" id="editorPane">
                 <div class="pane-header">
                     <span class="pane-title">CV JSON</span>
@@ -92,7 +145,7 @@
                         spellcheck="false"
                         autocomplete="off"
                         autocapitalize="off"
-                        placeholder="Paste or load CV JSON here..."
+                        placeholder="Paste or edit CV JSON here..."
                     ></textarea>
                 </div>
                 <div id="errorBar" class="error-bar hidden"></div>
@@ -104,8 +157,8 @@
                 <div class="pane-header">
                     <span class="pane-title">Live Preview</span>
                     <div class="preview-controls">
-                        <button id="viewModeBtn" class="mini-btn" title="Toggle A4 paper vs Full width">A4 Paper</button>
-                        <button id="refreshBtn" class="mini-btn" title="Force re-render">Refresh</button>
+                        <button id="viewModeBtn" class="mini-btn" type="button" title="Toggle A4 paper vs Full width">A4 Paper</button>
+                        <button id="refreshBtn" class="mini-btn" type="button" title="Force re-render">Refresh</button>
                     </div>
                 </div>
                 <div class="preview-stage" id="previewStage">
@@ -117,34 +170,32 @@
         </main>
     </div>
 
-    <!-- LLM Tune Modal -->
-    <div id="tuneModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tuneModalTitle">
+    <!-- Create CV Modal -->
+    <div id="createCvModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="createCvModalTitle">
         <div class="modal">
             <div class="modal-header">
-                <h2 id="tuneModalTitle">Tune CV with LLM</h2>
-                <button id="closeTuneModal" class="icon-btn" aria-label="Close">&times;</button>
+                <h2 id="createCvModalTitle">Create New CV</h2>
+                <button id="closeCreateCvModal" class="icon-btn" type="button" aria-label="Close">&times;</button>
             </div>
-            <div class="modal-body">
-                <label class="field-label" for="advertSelect">Load advert from assets (optional)</label>
-                <select id="advertSelect" class="control select full-width">
-                    <option value="">None (universal tuning)</option>
-                </select>
-
-                <label class="field-label" for="advertText">Job advert text (leave empty for universal tuning)</label>
-                <textarea
-                    id="advertText"
-                    class="advert-textarea"
-                    rows="8"
-                    placeholder="Paste job description here..."
-                ></textarea>
-            </div>
-            <div class="modal-footer">
-                <span id="tuneStatus" class="tune-status"></span>
-                <div class="modal-actions">
-                    <button id="cancelTuneBtn" class="control btn">Cancel</button>
-                    <button id="runTuneBtn" class="control btn btn-accent">Run Tuning</button>
+            <form id="createCvForm">
+                <div class="modal-body">
+                    <label class="field-label" for="newCvTitleInput">CV Title</label>
+                    <input
+                        id="newCvTitleInput"
+                        class="text-input"
+                        type="text"
+                        placeholder="e.g. Backend Engineer 2026"
+                        required
+                    >
                 </div>
-            </div>
+                <div class="modal-footer">
+                    <span id="createCvStatus" class="modal-status"></span>
+                    <div class="modal-actions">
+                        <button id="cancelCreateCvBtn" class="control btn" type="button">Cancel</button>
+                        <button id="submitCreateCvBtn" class="control btn btn-accent" type="submit">Create &amp; Edit</button>
+                    </div>
+                </div>
+            </form>
         </div>
     </div>
 

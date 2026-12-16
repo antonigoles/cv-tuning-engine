@@ -1,94 +1,115 @@
-// Auth screen elements (Google OAuth only)
+// Auth screen elements
 const authView = document.getElementById("authView");
 const appShell = document.getElementById("appShell");
 const authError = document.getElementById("authError");
 const googleSignInBtn = document.getElementById("googleSignInBtn");
 const googleMissingHint = document.getElementById("googleMissingHint");
 
-// User menu & CV bar elements
+// Topbar & navigation elements
+const brandHeader = document.getElementById("brandHeader");
+const editorNav = document.getElementById("editorNav");
+const backToListBtn = document.getElementById("backToListBtn");
+const activeCvTitle = document.getElementById("activeCvTitle");
+const dirtyDot = document.getElementById("dirtyDot");
+const editorActions = document.getElementById("editorActions");
+const statusBadge = document.getElementById("statusBadge");
+const saveCvBtn = document.getElementById("saveCvBtn");
+const moreMenuWrapper = document.getElementById("moreMenuWrapper");
+const moreMenuBtn = document.getElementById("moreMenuBtn");
+const moreMenu = document.getElementById("moreMenu");
+const renameCvMenuBtn = document.getElementById("renameCvMenuBtn");
+const deleteCvMenuBtn = document.getElementById("deleteCvMenuBtn");
+
+// User menu
 const userMenu = document.getElementById("userMenu");
 const userAvatar = document.getElementById("userAvatar");
 const userDisplayName = document.getElementById("userDisplayName");
 const signOutBtn = document.getElementById("signOutBtn");
-const cvBar = document.getElementById("cvBar");
-const userCvSelect = document.getElementById("userCvSelect");
+
+// Dashboard elements
+const dashboardView = document.getElementById("dashboardView");
+const cvGrid = document.getElementById("cvGrid");
+const cvEmptyState = document.getElementById("cvEmptyState");
 const newCvBtn = document.getElementById("newCvBtn");
-const saveCvBtn = document.getElementById("saveCvBtn");
-const renameCvBtn = document.getElementById("renameCvBtn");
-const deleteCvBtn = document.getElementById("deleteCvBtn");
+const emptyNewCvBtn = document.getElementById("emptyNewCvBtn");
+
+// Create CV modal
+const createCvModal = document.getElementById("createCvModal");
+const closeCreateCvModal = document.getElementById("closeCreateCvModal");
+const cancelCreateCvBtn = document.getElementById("cancelCreateCvBtn");
+const createCvForm = document.getElementById("createCvForm");
+const newCvTitleInput = document.getElementById("newCvTitleInput");
+const createCvStatus = document.getElementById("createCvStatus");
+const submitCreateCvBtn = document.getElementById("submitCreateCvBtn");
 
 // Editor & preview elements
+const editorView = document.getElementById("editorView");
 const editor = document.getElementById("jsonEditor");
 const lineNumbers = document.getElementById("lineNumbers");
 const errorBar = document.getElementById("errorBar");
-const statusBadge = document.getElementById("statusBadge");
 const cursorInfo = document.getElementById("cursorInfo");
 const previewIframe = document.getElementById("previewIframe");
 const paperFrame = document.getElementById("paperFrame");
-const assetSelect = document.getElementById("assetSelect");
 const fileInput = document.getElementById("fileInput");
 const formatBtn = document.getElementById("formatBtn");
-const tuneBtn = document.getElementById("tuneBtn");
 const exportBtn = document.getElementById("exportBtn");
 const printBtn = document.getElementById("printBtn");
 const viewModeBtn = document.getElementById("viewModeBtn");
 const refreshBtn = document.getElementById("refreshBtn");
 const splitter = document.getElementById("splitter");
 const editorPane = document.getElementById("editorPane");
-const workspace = document.getElementById("workspace");
 const toast = document.getElementById("toast");
 
-// Tune modal elements
-const tuneModal = document.getElementById("tuneModal");
-const closeTuneModal = document.getElementById("closeTuneModal");
-const cancelTuneBtn = document.getElementById("cancelTuneBtn");
-const runTuneBtn = document.getElementById("runTuneBtn");
-const advertSelect = document.getElementById("advertSelect");
-const advertText = document.getElementById("advertText");
-const tuneStatus = document.getElementById("tuneStatus");
+function createStarterCV(user) {
+    const fullName = (user?.name || "Jan Kowalski").trim();
+    const parts = fullName.split(/\s+/);
+    const firstName = parts[0] || "Jan";
+    const lastName = parts.slice(1).join(" ") || "";
 
-const STARTER_CV = {
-    name: "Jan",
-    lastName: "Kowalski",
-    location: "Wrocław, Poland",
-    phone: "+48 123 456 789",
-    email: "jan.kowalski@example.com",
-    summary: "Software Engineer passionate about clean architecture and scalable systems.",
-    workExperience: [
-        {
-            company: "ACME CORP",
-            jobTitle: "Software Engineer",
-            location: "Wrocław, Poland",
-            date: "2024 - Now",
-            bulletPoints: [
-                "Designed and maintained backend REST APIs in TypeScript and Deno.",
-                "Improved build and deployment reliability across core services."
-            ]
-        }
-    ],
-    education: [
-        {
-            schoolName: "UNIVERSITY OF WROCŁAW",
-            degree: "Bachelor of Engineering",
-            location: "Wrocław, Poland",
-            date: "2020 - 2024",
-            description: "Computer Science"
-        }
-    ],
-    activities: [],
-    additional: [
-        {
-            title: "Technical Skills",
-            content: "TypeScript, Deno, Node.js, PostgreSQL, Docker, Git"
-        }
-    ]
-};
+    return {
+        name: firstName,
+        lastName,
+        location: "Wrocław, Poland",
+        phone: "+48 000 000 000",
+        email: user?.email || "jan.kowalski@example.com",
+        summary: "Software Engineer passionate about clean architecture and scalable systems.",
+        workExperience: [
+            {
+                company: "ACME CORP",
+                jobTitle: "Software Engineer",
+                location: "Wrocław, Poland",
+                date: "2024 - Now",
+                bulletPoints: [
+                    "Designed and maintained backend REST APIs in TypeScript and Deno.",
+                    "Improved build and deployment reliability across core services."
+                ]
+            }
+        ],
+        education: [
+            {
+                schoolName: "UNIVERSITY OF WROCŁAW",
+                degree: "Bachelor of Engineering",
+                location: "Wrocław, Poland",
+                date: "2020 - 2024",
+                description: "Computer Science"
+            }
+        ],
+        activities: [],
+        additional: [
+            {
+                title: "Technical Skills",
+                content: "TypeScript, Deno, Node.js, PostgreSQL, Docker, Git"
+            }
+        ]
+    };
+}
 
 let authEnabled = false;
 let currentUser = null;
-let currentCvId = "";
-let userCvsCache = [];
-let assetsLoaded = false;
+let currentView = "dashboard"; // "dashboard" | "editor"
+let userCvs = [];
+let activeCv = null; // { id, title, data, createdAt, updatedAt }
+let isDirty = false;
 
 let renderTimer = null;
 let activeController = null;
@@ -102,6 +123,11 @@ function apiFetch(url, options = {}) {
 function setStatus(text, kind) {
     statusBadge.textContent = text;
     statusBadge.className = `badge badge-${kind}`;
+}
+
+function setDirty(dirty) {
+    isDirty = dirty;
+    dirtyDot.classList.toggle("hidden", !dirty);
 }
 
 function showError(message) {
@@ -120,6 +146,483 @@ function showToast(message) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.add("hidden"), 3000);
 }
+
+function formatDate(iso) {
+    if (!iso) return "";
+    try {
+        return new Date(iso).toLocaleString(undefined, {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    } catch {
+        return iso;
+    }
+}
+
+// ========================
+// Three-dots Dropdown Menu
+// ========================
+
+function closeMoreMenu() {
+    moreMenu.classList.add("hidden");
+    moreMenuBtn.setAttribute("aria-expanded", "false");
+}
+
+moreMenuBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isHidden = moreMenu.classList.toggle("hidden");
+    moreMenuBtn.setAttribute("aria-expanded", String(!isHidden));
+});
+
+document.addEventListener("click", (e) => {
+    if (!moreMenuWrapper.contains(e.target)) {
+        closeMoreMenu();
+    }
+});
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+        closeMoreMenu();
+        hideCreateCvModal();
+    }
+});
+
+// ========================
+// View Switching & Routing
+// ========================
+
+function showDashboardView(updateHash = true) {
+    currentView = "dashboard";
+    activeCv = null;
+    setDirty(false);
+    closeMoreMenu();
+
+    brandHeader.classList.remove("hidden");
+    editorNav.classList.add("hidden");
+    editorActions.classList.add("hidden");
+    editorView.classList.add("hidden");
+    dashboardView.classList.remove("hidden");
+
+    if (updateHash && window.location.hash !== "" && window.location.hash !== "#/") {
+        window.location.hash = "#/";
+    }
+}
+
+function showEditorView(cvRecord, updateHash = true) {
+    currentView = "editor";
+    activeCv = cvRecord;
+    activeCvTitle.textContent = cvRecord ? cvRecord.title : "Untitled CV";
+    setDirty(false);
+    closeMoreMenu();
+
+    brandHeader.classList.add("hidden");
+    editorNav.classList.remove("hidden");
+    editorActions.classList.remove("hidden");
+    dashboardView.classList.add("hidden");
+    editorView.classList.remove("hidden");
+
+    const hasDbCv = Boolean(currentUser && cvRecord?.id);
+    saveCvBtn.classList.toggle("hidden", !hasDbCv);
+    renameCvMenuBtn.classList.toggle("hidden", !hasDbCv);
+    deleteCvMenuBtn.classList.toggle("hidden", !hasDbCv);
+    backToListBtn.classList.toggle("hidden", !currentUser);
+
+    if (cvRecord) {
+        setEditorValue(cvRecord.data, true);
+    }
+
+    if (updateHash && cvRecord?.id) {
+        const targetHash = `#/cv/${encodeURIComponent(cvRecord.id)}`;
+        if (window.location.hash !== targetHash) {
+            window.location.hash = targetHash;
+        }
+    }
+}
+
+backToListBtn.addEventListener("click", async () => {
+    if (isDirty && !confirm("You have unsaved changes. Leave without saving?")) {
+        return;
+    }
+    showDashboardView(true);
+    await loadMyCvs();
+});
+
+window.addEventListener("hashchange", async () => {
+    if (!currentUser) return;
+    await syncViewFromHash();
+});
+
+async function syncViewFromHash() {
+    const match = window.location.hash.match(/^#\/cv\/([^/]+)$/);
+    if (match) {
+        const cvId = decodeURIComponent(match[1]);
+        const found = userCvs.find((c) => c.id === cvId);
+        if (found) {
+            showEditorView(found, false);
+            return;
+        }
+    }
+    showDashboardView(false);
+}
+
+// ========================
+// Dashboard: CV List
+// ========================
+
+function renderCvGrid() {
+    cvGrid.innerHTML = "";
+    if (userCvs.length === 0) {
+        cvEmptyState.classList.remove("hidden");
+        return;
+    }
+    cvEmptyState.classList.add("hidden");
+
+    for (const cv of userCvs) {
+        const card = document.createElement("article");
+        card.className = "cv-card";
+        card.tabIndex = 0;
+
+        const personName = [cv.data?.name, cv.data?.lastName].filter(Boolean).join(" ");
+        const latestRole = cv.data?.workExperience?.[0]?.jobTitle || "";
+        const personLine = [personName, latestRole].filter(Boolean).join(" · ");
+
+        const top = document.createElement("div");
+
+        const titleEl = document.createElement("h3");
+        titleEl.className = "cv-card-title";
+        titleEl.textContent = cv.title;
+        top.appendChild(titleEl);
+
+        if (personLine) {
+            const personEl = document.createElement("div");
+            personEl.className = "cv-card-person";
+            personEl.textContent = personLine;
+            top.appendChild(personEl);
+        }
+
+        const metaEl = document.createElement("div");
+        metaEl.className = "cv-card-meta";
+        metaEl.textContent = `Updated ${formatDate(cv.updatedAt)}`;
+        top.appendChild(metaEl);
+
+        const actions = document.createElement("div");
+        actions.className = "cv-card-actions";
+
+        const openSpan = document.createElement("span");
+        openSpan.className = "cv-card-open";
+        openSpan.textContent = "Edit →";
+
+        const btns = document.createElement("div");
+        btns.className = "cv-card-btns";
+
+        const renameBtn = document.createElement("button");
+        renameBtn.type = "button";
+        renameBtn.className = "card-action-btn";
+        renameBtn.textContent = "Rename";
+        renameBtn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            await renameCvById(cv.id, cv.title);
+        });
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "card-action-btn card-action-btn-danger";
+        deleteBtn.textContent = "Delete";
+        deleteBtn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            await deleteCvById(cv.id, cv.title);
+        });
+
+        btns.appendChild(renameBtn);
+        btns.appendChild(deleteBtn);
+        actions.appendChild(openSpan);
+        actions.appendChild(btns);
+
+        card.appendChild(top);
+        card.appendChild(actions);
+
+        card.addEventListener("click", () => showEditorView(cv, true));
+        card.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                showEditorView(cv, true);
+            }
+        });
+
+        cvGrid.appendChild(card);
+    }
+}
+
+async function loadMyCvs() {
+    const res = await apiFetch("/api/me/cvs");
+    if (res.status === 401) {
+        showAuthScreen();
+        return;
+    }
+    if (!res.ok) {
+        showToast("Failed to load your CVs");
+        return;
+    }
+    const data = await res.json();
+    userCvs = data.cvs || [];
+    renderCvGrid();
+}
+
+// Create CV modal
+function openCreateCvModal() {
+    createCvStatus.textContent = "";
+    newCvTitleInput.value = "";
+    createCvModal.classList.remove("hidden");
+    newCvTitleInput.focus();
+}
+
+function hideCreateCvModal() {
+    createCvModal.classList.add("hidden");
+}
+
+newCvBtn.addEventListener("click", openCreateCvModal);
+emptyNewCvBtn.addEventListener("click", openCreateCvModal);
+closeCreateCvModal.addEventListener("click", hideCreateCvModal);
+cancelCreateCvBtn.addEventListener("click", hideCreateCvModal);
+
+createCvForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = newCvTitleInput.value.trim();
+    if (!title) return;
+
+    createCvStatus.textContent = "";
+    submitCreateCvBtn.disabled = true;
+
+    try {
+        const res = await apiFetch("/api/me/cvs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                title,
+                data: createStarterCV(currentUser)
+            })
+        });
+        if (res.status === 401) {
+            hideCreateCvModal();
+            showAuthScreen();
+            return;
+        }
+        const body = await res.json();
+        if (!res.ok) {
+            createCvStatus.textContent = body.error || "Failed to create CV.";
+            return;
+        }
+        hideCreateCvModal();
+        await loadMyCvs();
+        showEditorView(body.cv, true);
+        showToast(`Created "${body.cv.title}"`);
+    } catch (err) {
+        createCvStatus.textContent = `Request failed: ${err.message}`;
+    } finally {
+        submitCreateCvBtn.disabled = false;
+    }
+});
+
+// ========================
+// CV Save / Rename / Delete
+// ========================
+
+async function saveCurrentCv() {
+    if (!currentUser || !activeCv?.id) return;
+    let parsed;
+    try {
+        parsed = parseEditorJson();
+    } catch (err) {
+        showError(`Fix JSON before saving: ${err.message}`);
+        return;
+    }
+
+    saveCvBtn.disabled = true;
+    try {
+        const res = await apiFetch(`/api/me/cvs/${encodeURIComponent(activeCv.id)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ data: parsed })
+        });
+        if (res.status === 401) {
+            showAuthScreen();
+            return;
+        }
+        const body = await res.json();
+        if (!res.ok) {
+            showError(body.error || "Failed to save CV");
+            return;
+        }
+        activeCv = body.cv;
+        const idx = userCvs.findIndex((c) => c.id === activeCv.id);
+        if (idx >= 0) userCvs[idx] = activeCv;
+        setDirty(false);
+        showToast(`Saved "${activeCv.title}"`);
+    } finally {
+        saveCvBtn.disabled = false;
+    }
+}
+
+async function renameCvById(cvId, currentTitle) {
+    const nextTitle = prompt("Rename CV:", currentTitle || "");
+    if (!nextTitle || !nextTitle.trim() || nextTitle.trim() === currentTitle) return;
+
+    const res = await apiFetch(`/api/me/cvs/${encodeURIComponent(cvId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: nextTitle.trim() })
+    });
+    if (res.status === 401) {
+        showAuthScreen();
+        return;
+    }
+    const body = await res.json();
+    if (!res.ok) {
+        showToast(body.error || "Failed to rename CV");
+        return;
+    }
+    if (activeCv?.id === cvId) {
+        activeCv = body.cv;
+        activeCvTitle.textContent = body.cv.title;
+    }
+    await loadMyCvs();
+    showToast(`Renamed to "${body.cv.title}"`);
+}
+
+async function deleteCvById(cvId, title) {
+    if (!confirm(`Delete CV "${title || cvId}"? This cannot be undone.`)) return;
+
+    const res = await apiFetch(`/api/me/cvs/${encodeURIComponent(cvId)}`, {
+        method: "DELETE"
+    });
+    if (res.status === 401) {
+        showAuthScreen();
+        return;
+    }
+    if (!res.ok) {
+        showToast("Failed to delete CV");
+        return;
+    }
+    showToast(`Deleted "${title || "CV"}"`);
+    await loadMyCvs();
+    if (activeCv?.id === cvId) {
+        showDashboardView(true);
+    }
+}
+
+saveCvBtn.addEventListener("click", saveCurrentCv);
+
+activeCvTitle.addEventListener("click", () => {
+    if (activeCv?.id) renameCvById(activeCv.id, activeCv.title);
+});
+
+renameCvMenuBtn.addEventListener("click", () => {
+    closeMoreMenu();
+    if (activeCv?.id) renameCvById(activeCv.id, activeCv.title);
+});
+
+deleteCvMenuBtn.addEventListener("click", () => {
+    closeMoreMenu();
+    if (activeCv?.id) deleteCvById(activeCv.id, activeCv.title);
+});
+
+// ========================
+// Auth & Session Handling
+// ========================
+
+function showAuthScreen() {
+    currentUser = null;
+    userCvs = [];
+    activeCv = null;
+    appShell.classList.add("hidden");
+    authView.classList.remove("hidden");
+}
+
+function getInitials(name, email) {
+    const src = (name || email || "?").trim();
+    const parts = src.split(/\s+/);
+    if (parts.length >= 2) {
+        return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return src.slice(0, 2).toUpperCase();
+}
+
+function renderUserAvatar(user) {
+    userAvatar.innerHTML = "";
+    if (user.image) {
+        const img = document.createElement("img");
+        img.src = user.image;
+        img.alt = user.name || user.email;
+        img.referrerPolicy = "no-referrer";
+        userAvatar.appendChild(img);
+    } else {
+        userAvatar.textContent = getInitials(user.name, user.email);
+    }
+}
+
+async function enterAppAsUser(user) {
+    currentUser = user;
+    authView.classList.add("hidden");
+    appShell.classList.remove("hidden");
+
+    if (user) {
+        userMenu.classList.remove("hidden");
+        renderUserAvatar(user);
+        userDisplayName.textContent = user.name || user.email;
+        userDisplayName.title = user.email;
+        await loadMyCvs();
+        await syncViewFromHash();
+    } else {
+        // Fallback mode when running without DB/auth
+        userMenu.classList.add("hidden");
+        showEditorView({ id: null, title: "Local Draft", data: createStarterCV(null) }, false);
+    }
+}
+
+googleSignInBtn.addEventListener("click", async () => {
+    authError.classList.add("hidden");
+    googleSignInBtn.disabled = true;
+    try {
+        const res = await apiFetch("/api/auth/sign-in/social", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                provider: "google",
+                callbackURL: window.location.origin + "/"
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.url) {
+            authError.textContent = data.message || data.error || "Failed to start Google sign-in.";
+            authError.classList.remove("hidden");
+            return;
+        }
+        window.location.href = data.url;
+    } catch (err) {
+        authError.textContent = `Google sign-in error: ${err.message}`;
+        authError.classList.remove("hidden");
+    } finally {
+        googleSignInBtn.disabled = false;
+    }
+});
+
+signOutBtn.addEventListener("click", async () => {
+    await apiFetch("/api/auth/sign-out", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+    });
+    window.location.hash = "";
+    showAuthScreen();
+    showToast("Signed out");
+});
+
+// ========================
+// Editor & Live Preview
+// ========================
 
 function updateLineNumbers() {
     const lines = editor.value.split("\n").length;
@@ -228,292 +731,10 @@ function scheduleRender() {
     renderTimer = setTimeout(renderNow, 220);
 }
 
-// ========================
-// Auth & Session Handling
-// ========================
-
-function showAuthScreen() {
-    currentUser = null;
-    currentCvId = "";
-    userCvsCache = [];
-    appShell.classList.add("hidden");
-    authView.classList.remove("hidden");
-}
-
-function getInitials(name, email) {
-    const src = (name || email || "?").trim();
-    const parts = src.split(/\s+/);
-    if (parts.length >= 2) {
-        return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return src.slice(0, 2).toUpperCase();
-}
-
-function renderUserAvatar(user) {
-    userAvatar.innerHTML = "";
-    if (user.image) {
-        const img = document.createElement("img");
-        img.src = user.image;
-        img.alt = user.name || user.email;
-        img.referrerPolicy = "no-referrer";
-        userAvatar.appendChild(img);
-    } else {
-        userAvatar.textContent = getInitials(user.name, user.email);
-    }
-}
-
-async function enterAppAsUser(user) {
-    currentUser = user;
-    authView.classList.add("hidden");
-    appShell.classList.remove("hidden");
-
-    if (user) {
-        userMenu.classList.remove("hidden");
-        cvBar.classList.remove("hidden");
-        renderUserAvatar(user);
-        userDisplayName.textContent = user.name || user.email;
-        userDisplayName.title = user.email;
-    } else {
-        userMenu.classList.add("hidden");
-        cvBar.classList.add("hidden");
-    }
-
-    if (!assetsLoaded) {
-        await loadAssetsList();
-        assetsLoaded = true;
-    }
-
-    if (user) {
-        const loadedSaved = await loadMyCvs();
-        if (!loadedSaved) {
-            await loadDefaultTemplateOrStarter();
-        }
-    } else {
-        await loadDefaultTemplateOrStarter();
-    }
-}
-
-googleSignInBtn.addEventListener("click", async () => {
-    authError.classList.add("hidden");
-    googleSignInBtn.disabled = true;
-    try {
-        const res = await apiFetch("/api/auth/sign-in/social", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                provider: "google",
-                callbackURL: window.location.origin + "/"
-            })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.url) {
-            authError.textContent = data.message || data.error || "Failed to start Google sign-in.";
-            authError.classList.remove("hidden");
-            return;
-        }
-        window.location.href = data.url;
-    } catch (err) {
-        authError.textContent = `Google sign-in error: ${err.message}`;
-        authError.classList.remove("hidden");
-    } finally {
-        googleSignInBtn.disabled = false;
-    }
-});
-
-signOutBtn.addEventListener("click", async () => {
-    await apiFetch("/api/auth/sign-out", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}"
-    });
-    showAuthScreen();
-    showToast("Signed out");
-});
-
-// ========================
-// Current User's Saved CVs
-// ========================
-
-function updateCvButtonsState() {
-    const hasCv = Boolean(currentUser && currentCvId);
-    saveCvBtn.disabled = !hasCv;
-    renameCvBtn.disabled = !hasCv;
-    deleteCvBtn.disabled = !hasCv;
-}
-
-async function loadMyCvs(selectCvId = "") {
-    currentCvId = "";
-    userCvsCache = [];
-    userCvSelect.innerHTML = '<option value="">Unsaved draft</option>';
-
-    const res = await apiFetch("/api/me/cvs");
-    if (res.status === 401) {
-        showAuthScreen();
-        return false;
-    }
-    if (!res.ok) {
-        updateCvButtonsState();
-        return false;
-    }
-
-    const { cvs = [] } = await res.json();
-    userCvsCache = cvs;
-
-    for (const cv of cvs) {
-        const opt = document.createElement("option");
-        opt.value = cv.id;
-        opt.textContent = cv.title;
-        userCvSelect.appendChild(opt);
-    }
-
-    const targetId = selectCvId && cvs.some((c) => c.id === selectCvId)
-        ? selectCvId
-        : (cvs[0]?.id ?? "");
-
-    if (targetId) {
-        currentCvId = targetId;
-        userCvSelect.value = targetId;
-        const found = cvs.find((c) => c.id === targetId);
-        if (found) {
-            setEditorValue(found.data, true);
-            updateCvButtonsState();
-            return true;
-        }
-    }
-
-    updateCvButtonsState();
-    return false;
-}
-
-userCvSelect.addEventListener("change", () => {
-    currentCvId = userCvSelect.value;
-    const found = userCvsCache.find((c) => c.id === currentCvId);
-    if (found) {
-        setEditorValue(found.data, true);
-        showToast(`Loaded "${found.title}"`);
-    }
-    updateCvButtonsState();
-});
-
-async function createNewCv() {
-    if (!currentUser) return;
-    let parsed;
-    try {
-        parsed = parseEditorJson();
-    } catch (err) {
-        showError(`Fix JSON before saving: ${err.message}`);
-        return;
-    }
-
-    const title = prompt("New CV title:", `${parsed.name || "My"} CV`);
-    if (!title || !title.trim()) return;
-
-    const res = await apiFetch("/api/me/cvs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: title.trim(), data: parsed })
-    });
-    if (res.status === 401) {
-        showAuthScreen();
-        return;
-    }
-    const body = await res.json();
-    if (!res.ok) {
-        showError(body.error || "Failed to create CV");
-        return;
-    }
-    await loadMyCvs(body.cv.id);
-    showToast(`Created CV "${body.cv.title}"`);
-}
-
-async function saveCurrentCv() {
-    if (!currentUser || !currentCvId) return;
-    let parsed;
-    try {
-        parsed = parseEditorJson();
-    } catch (err) {
-        showError(`Fix JSON before saving: ${err.message}`);
-        return;
-    }
-
-    const res = await apiFetch(`/api/me/cvs/${encodeURIComponent(currentCvId)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: parsed })
-    });
-    if (res.status === 401) {
-        showAuthScreen();
-        return;
-    }
-    const body = await res.json();
-    if (!res.ok) {
-        showError(body.error || "Failed to save CV");
-        return;
-    }
-    const idx = userCvsCache.findIndex((c) => c.id === currentCvId);
-    if (idx >= 0) userCvsCache[idx] = body.cv;
-    showToast(`Saved "${body.cv.title}"`);
-}
-
-async function renameCurrentCv() {
-    if (!currentUser || !currentCvId) return;
-    const found = userCvsCache.find((c) => c.id === currentCvId);
-    const nextTitle = prompt("Rename CV:", found?.title || "");
-    if (!nextTitle || !nextTitle.trim()) return;
-
-    const res = await apiFetch(`/api/me/cvs/${encodeURIComponent(currentCvId)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: nextTitle.trim() })
-    });
-    if (res.status === 401) {
-        showAuthScreen();
-        return;
-    }
-    const body = await res.json();
-    if (!res.ok) {
-        showError(body.error || "Failed to rename CV");
-        return;
-    }
-    await loadMyCvs(body.cv.id);
-    showToast(`Renamed to "${body.cv.title}"`);
-}
-
-async function deleteCurrentCv() {
-    if (!currentUser || !currentCvId) return;
-    const found = userCvsCache.find((c) => c.id === currentCvId);
-    if (!confirm(`Delete CV "${found?.title || currentCvId}"?`)) return;
-
-    const res = await apiFetch(`/api/me/cvs/${encodeURIComponent(currentCvId)}`, {
-        method: "DELETE"
-    });
-    if (res.status === 401) {
-        showAuthScreen();
-        return;
-    }
-    if (!res.ok) {
-        showError("Failed to delete CV");
-        return;
-    }
-    showToast(`Deleted "${found?.title || "CV"}"`);
-    const loadedAnother = await loadMyCvs();
-    if (!loadedAnother) {
-        await loadDefaultTemplateOrStarter();
-    }
-}
-
-newCvBtn.addEventListener("click", createNewCv);
-saveCvBtn.addEventListener("click", saveCurrentCv);
-renameCvBtn.addEventListener("click", renameCurrentCv);
-deleteCvBtn.addEventListener("click", deleteCurrentCv);
-
-// ========================
-// Editor Events & Tools
-// ========================
-
 editor.addEventListener("input", () => {
     updateLineNumbers();
     updateCursorInfo();
+    setDirty(true);
     scheduleRender();
 });
 
@@ -534,6 +755,7 @@ editor.addEventListener("keydown", (e) => {
         editor.selectionStart = editor.selectionEnd = start + 4;
         updateLineNumbers();
         updateCursorInfo();
+        setDirty(true);
         scheduleRender();
     }
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "f") {
@@ -542,10 +764,8 @@ editor.addEventListener("keydown", (e) => {
     }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        if (currentUser && currentCvId) {
+        if (currentUser && activeCv?.id) {
             saveCurrentCv();
-        } else if (currentUser) {
-            createNewCv();
         } else {
             exportCurrentCV();
         }
@@ -553,9 +773,11 @@ editor.addEventListener("keydown", (e) => {
 });
 
 function formatJson() {
+    closeMoreMenu();
     try {
         const parsed = parseEditorJson();
         setEditorValue(parsed, true);
+        setDirty(true);
         showToast("JSON formatted");
     } catch (err) {
         showError(`Cannot format invalid JSON: ${err.message}`);
@@ -573,6 +795,7 @@ viewModeBtn.addEventListener("click", () => {
 });
 
 printBtn.addEventListener("click", () => {
+    closeMoreMenu();
     if (previewIframe.contentWindow) {
         previewIframe.contentWindow.focus();
         previewIframe.contentWindow.print();
@@ -580,13 +803,15 @@ printBtn.addEventListener("click", () => {
 });
 
 fileInput.addEventListener("change", async (e) => {
+    closeMoreMenu();
     const file = e.target.files?.[0];
     if (!file) return;
     try {
         const text = await file.text();
         const parsed = JSON.parse(text);
         setEditorValue(parsed, true);
-        showToast(`Loaded ${file.name}`);
+        setDirty(true);
+        showToast(`Imported ${file.name}`);
     } catch (err) {
         showError(`Invalid JSON file: ${err.message}`);
     } finally {
@@ -595,6 +820,7 @@ fileInput.addEventListener("change", async (e) => {
 });
 
 async function exportCurrentCV() {
+    closeMoreMenu();
     let parsed;
     try {
         parsed = parseEditorJson();
@@ -603,8 +829,8 @@ async function exportCurrentCV() {
         return;
     }
 
-    const defaultName = `${(parsed.name || "cv").toLowerCase()}_${(parsed.lastName || "export").toLowerCase()}`
-        .replace(/[^a-z0-9_-]+/g, "_");
+    const base = activeCv?.title || `${parsed.name || "cv"}_${parsed.lastName || "export"}`;
+    const defaultName = base.toLowerCase().replace(/[^a-z0-9_-]+/g, "_");
     const filename = prompt("Export filename (saved in exports/):", defaultName);
     if (!filename) return;
 
@@ -628,152 +854,6 @@ async function exportCurrentCV() {
 exportBtn.addEventListener("click", exportCurrentCV);
 
 // ========================
-// Assets & Templates
-// ========================
-
-async function loadAssetsList() {
-    try {
-        const res = await apiFetch("/api/assets");
-        if (!res.ok) return;
-        const { cvs = [], adverts = [] } = await res.json();
-
-        assetSelect.innerHTML = '<option value="">Load template...</option>';
-        for (const name of cvs) {
-            const opt = document.createElement("option");
-            opt.value = name;
-            opt.textContent = name;
-            assetSelect.appendChild(opt);
-        }
-
-        advertSelect.innerHTML = '<option value="">None (universal tuning)</option>';
-        for (const name of adverts) {
-            const opt = document.createElement("option");
-            opt.value = name;
-            opt.textContent = name;
-            advertSelect.appendChild(opt);
-        }
-    } catch {
-        // Ignore
-    }
-}
-
-async function loadDefaultTemplateOrStarter() {
-    const options = Array.from(assetSelect.options).map((o) => o.value).filter(Boolean);
-    if (options.length > 0) {
-        const preferred = options.includes("my_base_cv.json") ? "my_base_cv.json" : options[0];
-        await loadAssetCV(preferred);
-        return;
-    }
-    setEditorValue(STARTER_CV, true);
-}
-
-async function loadAssetCV(filename) {
-    if (!filename) return;
-    try {
-        setStatus("Loading...", "loading");
-        const res = await apiFetch(`/api/assets/cv/${encodeURIComponent(filename)}`);
-        const data = await res.json();
-        if (!res.ok) {
-            showError(data.error || `Failed to load ${filename}`);
-            setStatus("Error", "error");
-            return;
-        }
-        setEditorValue(data.cv, true);
-        showToast(`Loaded template ${filename}`);
-    } catch (err) {
-        showError(`Failed to load ${filename}: ${err.message}`);
-        setStatus("Error", "error");
-    }
-}
-
-assetSelect.addEventListener("change", () => {
-    if (assetSelect.value) {
-        loadAssetCV(assetSelect.value);
-        assetSelect.value = "";
-    }
-});
-
-// ========================
-// LLM Tune Modal
-// ========================
-
-function openTuneModal() {
-    tuneStatus.textContent = "";
-    tuneModal.classList.remove("hidden");
-}
-
-function hideTuneModal() {
-    tuneModal.classList.add("hidden");
-}
-
-tuneBtn.addEventListener("click", openTuneModal);
-closeTuneModal.addEventListener("click", hideTuneModal);
-cancelTuneBtn.addEventListener("click", hideTuneModal);
-
-advertSelect.addEventListener("change", async () => {
-    const filename = advertSelect.value;
-    if (!filename) {
-        advertText.value = "";
-        return;
-    }
-    try {
-        const res = await apiFetch(`/api/assets/advert/${encodeURIComponent(filename)}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        advertText.value = data.text || "";
-    } catch {
-        // Ignore
-    }
-});
-
-runTuneBtn.addEventListener("click", async () => {
-    let parsed;
-    try {
-        parsed = parseEditorJson();
-    } catch (err) {
-        tuneStatus.textContent = `Fix JSON first: ${err.message}`;
-        return;
-    }
-
-    runTuneBtn.disabled = true;
-    tuneStatus.textContent = "Tuning with LLM (this may take a moment)...";
-    setStatus("Tuning...", "loading");
-
-    try {
-        const res = await apiFetch("/api/cv/tune", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                cv: parsed,
-                advert: advertText.value.trim() || undefined,
-                renderHtml: true
-            })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            tuneStatus.textContent = data.details || data.error || "Tuning failed";
-            setStatus("Tune failed", "error");
-            return;
-        }
-
-        setEditorValue(data.cv, false);
-        if (data.html) {
-            previewIframe.srcdoc = data.html;
-        } else {
-            await renderNow();
-        }
-        setStatus("Tuned", "ok");
-        hideTuneModal();
-        showToast("CV tuned successfully (click Save CV or + New CV to store)");
-    } catch (err) {
-        tuneStatus.textContent = `Request failed: ${err.message}`;
-        setStatus("Tune failed", "error");
-    } finally {
-        runTuneBtn.disabled = false;
-    }
-});
-
-// ========================
 // Resizable Split Pane
 // ========================
 
@@ -788,7 +868,7 @@ splitter.addEventListener("mousedown", (e) => {
 
 window.addEventListener("mousemove", (e) => {
     if (!isDragging) return;
-    const rect = workspace.getBoundingClientRect();
+    const rect = editorView.getBoundingClientRect();
     const pct = ((e.clientX - rect.left) / rect.width) * 100;
     const clamped = Math.min(75, Math.max(22, pct));
     editorPane.style.width = `${clamped}%`;
