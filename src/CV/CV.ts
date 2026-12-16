@@ -8,6 +8,7 @@ import { TemplatePaths, TemplateService } from './TemplateService.ts';
 import CVEducationSection from './CVEducationSection.ts';
 import CVRodoClause from './CVRodoClause.ts';
 import CVCustomHTML from './CVCustomHTML.ts';
+import { buildFontLinkTag, resolveCVFont } from './CVFonts.ts';
 
 class CV implements Renderable, Serializable {
     private sections: CVSection[] = [];
@@ -18,7 +19,8 @@ class CV implements Renderable, Serializable {
         private location: string,
         private phone: string,
         private email: string,
-        private summary: string = ""
+        private summary: string = "",
+        private font: string = "Arial"
     ) {}
     
     async renderFromTemplate(): Promise<string> {
@@ -26,10 +28,13 @@ class CV implements Renderable, Serializable {
         for (const section of this.sections) {
             renderedSections += await section.renderFromTemplate();
         }
+        const resolvedFont = resolveCVFont(this.font);
         
         return await TemplateService.renderFromTemplate(
             TemplatePaths.BASE, 
             {
+                "FONT_LINK": buildFontLinkTag(resolvedFont),
+                "FONT_FAMILY": resolvedFont.cssFamily,
                 "NAME": this.name,
                 "LAST_NAME": this.lastName,
                 "LOCATION": this.location,
@@ -53,6 +58,7 @@ class CV implements Renderable, Serializable {
             phone: this.phone,
             email: this.email,
             summary: this.summary,
+            font: resolveCVFont(this.font).name,
             workExperience: [],
             education: [],
             activities: [],

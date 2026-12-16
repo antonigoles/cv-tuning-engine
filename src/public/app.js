@@ -93,6 +93,7 @@ const fileInput = document.getElementById("fileInput");
 const formatBtn = document.getElementById("formatBtn");
 const exportBtn = document.getElementById("exportBtn");
 const printBtn = document.getElementById("printBtn");
+const fontSelect = document.getElementById("fontSelect");
 const viewModeBtn = document.getElementById("viewModeBtn");
 const refreshBtn = document.getElementById("refreshBtn");
 const splitter = document.getElementById("splitter");
@@ -127,6 +128,7 @@ function createFullExampleCV() {
         phone: "+49 30 1234 5678",
         email: "alex.rivera@example.com",
         summary: "Full-Stack Software Engineer with 5+ years of experience designing scalable APIs, distributed systems, and developer tools.",
+        font: "Inter",
         order: [
             "workExperience",
             "education",
@@ -1283,12 +1285,35 @@ function parseEditorJson() {
     return JSON.parse(raw);
 }
 
+function syncFontDropdownFromJson(parsed) {
+    const raw = typeof parsed?.font === "string" ? parsed.font.trim() : "Arial";
+    const match = Array.from(fontSelect.options).find(
+        (opt) => opt.value.toLowerCase() === raw.toLowerCase(),
+    );
+    fontSelect.value = match ? match.value : "Arial";
+}
+
+fontSelect.addEventListener("change", () => {
+    let parsed;
+    try {
+        parsed = parseEditorJson();
+    } catch (err) {
+        showError(`Fix JSON before changing font: ${err.message}`);
+        return;
+    }
+    parsed.font = fontSelect.value;
+    setEditorValue(parsed, true);
+    setDirty(true);
+    scheduleAutoSave();
+});
+
 async function renderNow() {
     clearTimeout(renderTimer);
 
     let parsed;
     try {
         parsed = parseEditorJson();
+        syncFontDropdownFromJson(parsed);
         showError("");
     } catch (err) {
         setStatus("Invalid JSON", "error");

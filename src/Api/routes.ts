@@ -84,6 +84,7 @@ function extractCVPayload(body: any): Record<string, any> {
         "RODOClause",
         "customHTML",
         "order",
+        "font",
     ];
     const hasAnyKnownKey = knownKeys.some((key) => key in candidate);
     if (!hasAnyKnownKey) {

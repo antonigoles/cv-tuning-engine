@@ -345,6 +345,7 @@ Deno.test("Authenticated CV render preserves inline HTML while enforcing CSP and
     const { req, aliceCookie } = await createTestContext();
     const richCV = {
         ...sampleCV,
+        font: "Inter",
         summary: "Built <strong>high-scale</strong> systems",
         workExperience: [
             {
@@ -371,6 +372,8 @@ Deno.test("Authenticated CV render preserves inline HTML while enforcing CSP and
     const html = await res.text();
     assert(html.includes("<strong>high-scale</strong>"), "inline HTML in summary should be preserved");
     assert(html.includes("<b>PostgreSQL</b>"), "inline HTML in bulletPoints should be preserved");
+    assert(html.includes('font-family: "Inter", sans-serif;'), "selected CV font should be applied");
+    assert(html.includes("family=Inter"), "Google Fonts stylesheet for Inter should be included");
     assert(!html.includes("javascript:alert"), "javascript: iconUrl must still be stripped");
 });
 
